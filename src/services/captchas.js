@@ -1,4 +1,4 @@
-const { CONFIG } = require('../config');
+const config = require('../config');
 const { buildUrl, sendRequest } = require('../utils');
 const { ChallengeError } = require('../errors');
 
@@ -18,7 +18,7 @@ async function resolve(options = {}) {
 		});
 	}
 
-	const url = buildUrl(CONFIG.captchasUrl, '/resolve');
+	const url = buildUrl(config.captchasUrl, '/resolve');
 	const body = {
 		task: options.task
 	};

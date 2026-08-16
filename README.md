@@ -47,7 +47,7 @@ console.log(solution);
 // { jobId: '...', waitedMs: 1234, solution: { text: 'abc123' }, ... }
 ```
 
-### Emails: `wait` / `getEmail`
+### Emails: `wait`
 
 Eşleşen bir e-posta gelene kadar bekler (`GET /get-email`).
 
@@ -64,12 +64,12 @@ console.log(email.subject); // "Doğrulama Kodunuz"
 console.log(email.text);
 ```
 
-### Numbers / SMS: `wait` / `waitSms`
+### Numbers / SMS: `wait`
 
 Belirli bir telefon numarasına SMS gelene kadar bekler (`GET /sms/wait`).
 
 ```javascript
-const sms = await challenges.numbers.waitSms({
+const sms = await challenges.numbers.wait({
   number: '+905321112233',
   timestamp: Date.now(),
   sender: '+15559998888', // Opsiyonel

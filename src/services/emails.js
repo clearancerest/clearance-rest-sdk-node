@@ -1,4 +1,4 @@
-const { CONFIG } = require('../config');
+const config = require('../config');
 const { buildUrl, sendRequest } = require('../utils');
 
 /**
@@ -35,7 +35,7 @@ async function wait(options = {}) {
 	const codeRegex = options.codeRegex ?? options.code_regex;
 	if (codeRegex !== undefined) params.code_regex = codeRegex;
 
-	const url = buildUrl(CONFIG.emailsUrl, '/get-email', params);
+	const url = buildUrl(config.emailsUrl, '/get-email', params);
 
 	return sendRequest(url, {
 		method: 'GET',
