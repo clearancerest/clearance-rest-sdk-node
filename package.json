@@ -1,0 +1,17 @@
+{
+  "name": "@sqaft/challenges-sdk",
+  "version": "1.0.0",
+  "description": "SDK for sqaft challenges services (Captchas, Emails, Numbers)",
+  "main": "src/index.js",
+  "scripts": {},
+  "keywords": [
+    "sqaft",
+    "challenges",
+    "captcha",
+    "email",
+    "sms",
+    "sdk"
+  ],
+  "author": "",
+  "license": "MIT"
+}

@@ -1,0 +1,50 @@
+const { CONFIG } = require('../config');
+const { buildUrl, sendRequest } = require('../utils');
+const { ChallengeError } = require('../errors');
+
+/**
+ * Belirtilen numaraya SMS gelene kadar senkron olarak bekler.
+ *
+ * @param {object} options
+ * @param {string} options.number - SMS'in bekleneceği alıcı numara (E.164, örn. +905321112233) (Zorunlu)
+ * @param {number} [options.timestamp] - Bu andan sonra gelen SMS'ler dikkate alınır (ms veya saniye)
+ * @param {string} [options.sender] - Yalnızca bu göndericiden gelen SMS'ler beklenir
+ * @param {string} [options.matchRegex] - SMS içeriği filtresi (veya match_regex)
+ * @param {string} [options.match_regex]
+ * @param {string} [options.codeRegex] - SMS içeriğinden kod çıkarma regex'i (veya code_regex)
+ * @param {string} [options.code_regex]
+ * @param {number} [options.timeout] - Maksimum bekleme süresi (ms)
+ * @returns {Promise<any>}
+ */
+async function wait(options = {}) {
+	if (!options.number) {
+		throw new ChallengeError('number parametresi zorunludur.', {
+			service: 'numbers'
+		});
+	}
+
+	const params = {
+		number: options.number,
+		timestamp: options.timestamp ?? 0
+	};
+
+	if (options.sender !== undefined) params.sender = options.sender;
+
+	const matchRegex = options.matchRegex ?? options.match_regex;
+	if (matchRegex !== undefined) params.match_regex = matchRegex;
+
+	const codeRegex = options.codeRegex ?? options.code_regex;
+	if (codeRegex !== undefined) params.code_regex = codeRegex;
+
+	const url = buildUrl(CONFIG.numbersUrl, '/sms/wait', params);
+
+	return sendRequest(url, {
+		method: 'GET',
+		timeout: options.timeout,
+		service: 'numbers'
+	});
+}
+
+module.exports = {
+	wait,
+};
