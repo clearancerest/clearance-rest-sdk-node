@@ -1,11 +1,9 @@
-const create_client = require('./create_client');
-const configs = require('./configs');
-const errors = require('./errors');
-const utils = require('./utils');
+const captchas = require('./captchas');
+const emails = require('./emails');
+const numbers = require('./numbers');
 
 module.exports = {
-	create_client,
-	configs,
-	errors,
-	utils,
+	captchas,
+	emails,
+	numbers,
 };

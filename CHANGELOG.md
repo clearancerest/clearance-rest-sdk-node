@@ -1,18 +1,24 @@
 # Changelog
 
+## 0.2.0 — kırıcı değişiklik: mimari sadeleştirme
+
+0.1.0'daki API tamamen kaldırıldı. Önceki sürüm her provider/captcha-tipi için
+ayrı bir method (`solve_turnstile`, `solve_cloudflare`, `solve_hcaptcha`,
+`solve_image`) üretiyordu; bu servise yeni bir provider eklendiğinde SDK'nin
+de güncellenmesini gerektiren, esnekliği azaltan bir bağımlılıktı. `visa-slots-api`
+(`@visaslotsio/api`) referans alınarak yeniden yazıldı: her HTTP endpoint için
+tek bir dosya/method, paylaşılan hiçbir "request helper" ya da hata sınıfı
+yok, yanıt hiç yorumlanmıyor.
+
+- **Kaldırıldı:** `create_client()` (config/init adımı yok, artık düz
+  `require('@sqaft/challenges-sdk')`), `errors` namespace'i, `utils`
+  namespace'i, `hcaptcha` modülü, tüm `solve_*` fonksiyonları, `axios`
+  bağımlılığı (artık sıfır runtime dependency, global `fetch()` kullanılıyor).
+- **Yeni:** `captchas.resolve`, `emails.wait`, `numbers.wait` — SDK'nin
+  kapsamı bilerek yalnızca fiilen kullanılan bu üç "bekleyen" uca daraltıldı.
+
 ## 0.1.0
 
-İlk sürüm. `visa-slots-vfs/src/challenges/` içindeki `captchas`/`emails`/`numbers`/`multichannel`
-istemcisinin VFS'ten bağımsız, genel amaçlı bir SDK'e taşınmasıyla oluştu (`hash/` alt modülü VFS'e
-özgü olduğu için taşınmadı, `visa-slots-vfs`'te kaldı).
-
-### Yeni
-- `captchas`: `resolve`, `solve_turnstile`, `solve_cloudflare`, `solve_hcaptcha`, `solve_image`, `health`
-- `hcaptcha`: bağımsız NoneCap tarayıcı mikroservisine (`sqaft-challenges-captchas-hcaptcha`) doğrudan istemci — `resolve`, `health`
-- `emails`: `get_email`, `get_attachment`, `health`, `gmail.{oauth_start_url,oauth_result,accounts,disconnect_account}`
-- `numbers`: `sms_wait`, `list`, `release`, `health`, `trigger_twilio_sync`, `twilio.{countries,availables,rent}`, `mobile.{verify_start,verify_confirm,me.*,claim.*,download_apk_url}`
-- Transport: axios (keep-alive connection pooling, `X-Service-Timeout` header desteği, geçici ağ hatalarında retry)
-
-### Kapsam dışı (bilinçli)
-- `POST /callback/:jobId`, `POST /callbacks/mobile/sms`, `POST /gmail/push` gibi sağlayıcı/cihaz tarafından çağrılan webhook'lar — SDK bir istemci, bir sunucu değil.
-- `GET /providers/mobile/claim/socket` (WebSocket) — yalnızca `mobile.claim.socket_url()` ile URL üretimi; SDK'nin transport'u axios/HTTP'dir, WebSocket istemcisi taşımaz.
+İlk sürüm (bkz. git geçmişi) — `visa-slots-vfs/src/challenges/`'in genel
+amaçlı bir SDK'e taşınmasıyla oluştu, 0.2.0'da yukarıdaki gerekçeyle
+sadeleştirildi.

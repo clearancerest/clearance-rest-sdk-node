@@ -1,6 +1,6 @@
 {
 	"name": "@sqaft/challenges-sdk",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "sqaft challenge servisleri (captchas, emails, numbers) için genel amaçlı Node.js istemcisi",
 	"keywords": ["captcha", "turnstile", "hcaptcha", "otp", "sms", "email", "challenge-solver"],
 	"main": "src/index.js",
@@ -10,11 +10,5 @@
 	"license": "MIT",
 	"engines": {
 		"node": ">=20"
-	},
-	"scripts": {
-		"test": "node --test test/*.test.js"
-	},
-	"dependencies": {
-		"axios": "^1.7.9"
 	}
 }
