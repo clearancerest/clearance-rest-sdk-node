@@ -1,0 +1,1 @@
+# sqaft-challenges-sdk
