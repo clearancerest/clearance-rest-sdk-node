@@ -9,6 +9,7 @@ const { ChallengeError } = require('../errors');
  * @param {object} options.task - Sağlayıcıya gönderilecek task objesi (Zorunlu)
  * @param {string} [options.provider='capsolver'] - Sağlayıcı ('capsolver', '2captcha', 'nonecap', 'nonecap-browser')
  * @param {number} [options.timeout] - Maksimum bekleme süresi (ms)
+ * @param {AbortSignal} [options.signal] - çağıranın iptal sinyali
  * @returns {Promise<any>}
  */
 async function resolve(options = {}) {
@@ -31,7 +32,9 @@ async function resolve(options = {}) {
 		method: 'POST',
 		body,
 		timeout: options.timeout,
-		service: 'captchas'
+		signal: options.signal,
+		service: 'captchas',
+		labels: { op: 'captchas.resolve', provider: options.provider || 'capsolver' }
 	});
 }
 

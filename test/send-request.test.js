@@ -1,0 +1,140 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+
+// SDK CommonJS — env'i require'dan ÖNCE ayarlayabilmek için modül cache'ini temizler.
+function freshSdk(env = {}) {
+	for (const k of Object.keys(require.cache)) {
+		if (k.includes('/sqaft-challenges-sdk/src/')) delete require.cache[k];
+	}
+	for (const [k, v] of Object.entries(env)) {
+		if (v === '' || v === undefined) delete process.env[k];
+		else process.env[k] = v;
+	}
+	return require('../src/index.js');
+}
+
+function listen(handler) {
+	return new Promise((resolve) => {
+		const server = http.createServer(handler);
+		server.listen(0, '127.0.0.1', () => {
+			const { port } = server.address();
+			resolve({ url: `http://127.0.0.1:${port}`, close: () => new Promise((r) => server.close(r)) });
+		});
+	});
+}
+
+test('X-Service-Timeout + X-Project-Key header gönderilir', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		seen = req.headers;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: true, code: '123456' }));
+	});
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, CHALLENGES_PROJECT_KEY: 'test-key', INSPECTOR_URL: '' });
+		const out = await sdk.numbers.wait({ number: '+1', timeout: 5000 });
+		assert.equal(out.code, '123456');
+		assert.equal(seen['x-service-timeout'], '5000');
+		assert.equal(seen['x-project-key'], 'test-key');
+	} finally {
+		await srv.close();
+	}
+});
+
+test('CHALLENGES_PROJECT_KEY yoksa header eklenmez', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		seen = req.headers;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: true }));
+	});
+	try {
+		const sdk = freshSdk({ CHALLENGES_EMAILS_URL: srv.url, CHALLENGES_PROJECT_KEY: '', INSPECTOR_URL: '' });
+		await sdk.emails.wait({ emailAccount: 'x@y.z', timeout: 5000 });
+		assert.equal(seen['x-project-key'], undefined);
+	} finally {
+		await srv.close();
+	}
+});
+
+test('sunucu {error:"timeout"} → ChallengeTimeoutError', async () => {
+	const srv = await listen((req, res) => {
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: false, error: 'timeout', waitedMs: 4000 }));
+	});
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		await assert.rejects(
+			() => sdk.numbers.wait({ number: '+1', timeout: 5000 }),
+			(err) => err.name === 'ChallengeTimeoutError' && err.waitedMs === 4000,
+		);
+	} finally {
+		await srv.close();
+	}
+});
+
+test('istemci deadline devrede: sunucu hiç yanıtlamaz → makul sürede hata', async () => {
+	const srv = await listen(() => {}); // asla yanıtlamaz
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const started = Date.now();
+		await assert.rejects(
+			() => sdk.numbers.wait({ number: '+1', timeout: 100, signal: AbortSignal.timeout(800) }),
+			(err) => err.name === 'ChallengeTimeoutError' || err.name === 'ChallengeError',
+		);
+		assert.ok(Date.now() - started < 5000, 'deadline çalışmadı');
+	} finally {
+		await srv.close();
+	}
+});
+
+test('çağıran AbortSignal ile iptal → ChallengeError', async () => {
+	const srv = await listen(() => {});
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const ac = new AbortController();
+		setTimeout(() => ac.abort(), 50);
+		await assert.rejects(
+			() => sdk.numbers.wait({ number: '+1', timeout: 30000, signal: ac.signal }),
+			(err) => err.name === 'ChallengeError',
+		);
+	} finally {
+		await srv.close();
+	}
+});
+
+test('monitoring: INSPECTOR_URL verilince /api/ingest çağrılır', async () => {
+	const batches = [];
+	const inspector = await listen((req, res) => {
+		let b = '';
+		req.on('data', (c) => (b += c));
+		req.on('end', () => {
+			try { batches.push(JSON.parse(b)); } catch { /* ignore */ }
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end('{"ok":true}');
+		});
+	});
+	const api = await listen((req, res) => {
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: true, code: '999' }));
+	});
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: api.url, INSPECTOR_URL: inspector.url, INSPECTOR_KEY: '' });
+		await sdk.numbers.wait({ number: '+1', timeout: 5000 });
+		await sdk.flush();
+		await new Promise((r) => setTimeout(r, 300));
+		await sdk.flush();
+
+		const events = batches.flatMap((b) => b.events || []);
+		const types = new Set(events.map((e) => e.type));
+		assert.ok(types.has('request'), `request event yok (görülen: ${[...types]})`);
+		assert.ok(types.has('settled'), 'settled event yok');
+		assert.equal(batches[0].service, 'sqaft-challenges-sdk');
+		const reqEvt = events.find((e) => e.type === 'request');
+		assert.equal(reqEvt.labels.op, 'numbers.wait');
+	} finally {
+		await api.close();
+		await inspector.close();
+	}
+});

@@ -1,9 +1,11 @@
 {
   "name": "@sqaft/challenges-sdk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "SDK for sqaft challenges services (Captchas, Emails, Numbers)",
   "main": "src/index.js",
-  "scripts": {},
+  "scripts": {
+    "test": "node --test"
+  },
   "keywords": [
     "sqaft",
     "challenges",
@@ -12,6 +14,12 @@
     "sms",
     "sdk"
   ],
+  "dependencies": {
+    "@sqaft/reverse-client": "git+https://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@github.com/sqaft/sqaft-reverse-client.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "author": "",
   "license": "MIT"
 }

@@ -14,6 +14,7 @@ const { ChallengeError } = require('../errors');
  * @param {string} [options.codeRegex] - SMS içeriğinden kod çıkarma regex'i (veya code_regex)
  * @param {string} [options.code_regex]
  * @param {number} [options.timeout] - Maksimum bekleme süresi (ms)
+ * @param {AbortSignal} [options.signal] - çağıranın iptal sinyali
  * @returns {Promise<any>}
  */
 async function wait(options = {}) {
@@ -41,7 +42,9 @@ async function wait(options = {}) {
 	return sendRequest(url, {
 		method: 'GET',
 		timeout: options.timeout,
-		service: 'numbers'
+		signal: options.signal,
+		service: 'numbers',
+		labels: { op: 'numbers.wait' }
 	});
 }
 

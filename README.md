@@ -1,16 +1,27 @@
 # @sqaft/challenges-sdk
 
-Sqaft Challenges mikroservisleri (`captchas`, `emails`, `numbers`) için hafif, sade ve sıfır bağımlılıklı JavaScript SDK'sı.
+Sqaft Challenges mikroservisleri (`captchas`, `emails`, `numbers`) için hafif, sade JavaScript SDK'sı.
 
 Yalnızca **resolve** ve **wait** operasyonlarına odaklanır ve yerleşik `fetch` API'sini kullanır.
+
+Tek bağımlılık: `@sqaft/reverse-client` — ondan da yalnızca `/monitoring` alt-path'i
+(saf `fetch`, impit native binary GEREKTİRMEZ). `INSPECTOR_URL` set edilmemişse monitoring
+hiç kurulmaz.
 
 ---
 
 ## Özellikler
 
-- **Sıfır Bağımlılık (Zero-dependency)**: Node.js (>= 18) yerleşik `fetch` mekanizmasını kullanır.
 - **Doğrudan Kullanım**: Sınıf başlatmaya (`new`) gerek kalmadan doğrudan servis metotlarına erişim.
-- **Zaman Aşımı (Timeout) Desteği**: `X-Service-Timeout` başlığı ve özel `ChallengeTimeoutError` yönetimi.
+- **Kesin deadline**: `X-Service-Timeout` header'ı (sunucu tarafı) + zorunlu istemci-tarafı
+  `AbortSignal` (`timeout + 15sn`). Sunucu ölse ya da ağ sessizce düşse bile istek asla
+  süresiz asılı kalmaz — `ChallengeTimeoutError` fırlatılır, otomatik retry yapılmaz.
+- **İptal**: her metod opsiyonel bir `signal` (AbortSignal) alır.
+- **Gözlemlenebilirlik**: `INSPECTOR_URL` set edilirse her istek `@sqaft/reverse-inspector`'a
+  `service: sqaft-challenges-sdk` + `op` facet'iyle bildirilir (OTP kodu / captcha token'ı /
+  base64 görüntü maskelenir).
+- **Env override**: `CHALLENGES_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile yerel Worker'a yönlendirme.
+- **Auth**: `CHALLENGES_PROJECT_KEY` set edilirse `X-Project-Key` header'ı eklenir.
 - **Esnek Parametreler**: Hem `camelCase` hem de `snake_case` alan adlarını destekler.
 
 ---
