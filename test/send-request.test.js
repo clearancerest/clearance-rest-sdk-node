@@ -81,7 +81,7 @@ test('istemci deadline devrede: sunucu hiç yanıtlamaz → makul sürede hata',
 		const started = Date.now();
 		await assert.rejects(
 			() => sdk.numbers.wait({ number: '+1', timeout: 100, signal: AbortSignal.timeout(800) }),
-			(err) => err.name === 'ChallengeTimeoutError' || err.name === 'ChallengeError',
+			(err) => err instanceof sdk.ChallengeError,
 		);
 		assert.ok(Date.now() - started < 5000, 'deadline çalışmadı');
 	} finally {
@@ -89,7 +89,7 @@ test('istemci deadline devrede: sunucu hiç yanıtlamaz → makul sürede hata',
 	}
 });
 
-test('çağıran AbortSignal ile iptal → ChallengeError', async () => {
+test('çağıran AbortSignal ile iptal → ChallengeRequestError', async () => {
 	const srv = await listen(() => {});
 	try {
 		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
@@ -97,7 +97,7 @@ test('çağıran AbortSignal ile iptal → ChallengeError', async () => {
 		setTimeout(() => ac.abort(), 50);
 		await assert.rejects(
 			() => sdk.numbers.wait({ number: '+1', timeout: 30000, signal: ac.signal }),
-			(err) => err.name === 'ChallengeError',
+			(err) => err.name === 'ChallengeRequestError' && err instanceof sdk.ChallengeError,
 		);
 	} finally {
 		await srv.close();

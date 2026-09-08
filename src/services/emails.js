@@ -1,8 +1,14 @@
 const config = require('../config');
 const { buildUrl, sendRequest } = require('../utils');
+const { resolveOutcome } = require('../outcome');
+const { ChallengeNoResultError } = require('../errors');
 
 /**
  * Eşleşen bir e-posta gelene kadar senkron olarak bekler.
+ *
+ * Süre dolarsa ChallengeTimeoutError fırlatır. Bir `code_regex` verildiyse ve
+ * eşleşen e-postadan kod çıkarılamadıysa ChallengeNoResultError fırlatır
+ * (`requireCode: false` ile kapatılabilir — o zaman `{ code: null, ... }` döner).
  *
  * @param {object} [options]
  * @param {string} [options.emailAccount] - Alıcı e-posta adresi (veya email_account)
@@ -16,6 +22,7 @@ const { buildUrl, sendRequest } = require('../utils');
  * @param {string} [options.code_regex]
  * @param {number} [options.timeout] - Maksimum bekleme süresi (ms)
  * @param {AbortSignal} [options.signal] - çağıranın iptal sinyali
+ * @param {boolean} [options.requireCode=true] - code_regex verildiyse kod zorunlu mu
  * @returns {Promise<any>}
  */
 async function wait(options = {}) {
@@ -38,13 +45,21 @@ async function wait(options = {}) {
 
 	const url = buildUrl(config.emailsUrl, '/get-email', params);
 
-	return sendRequest(url, {
+	const data = await sendRequest(url, {
 		method: 'GET',
 		timeout: options.timeout,
 		signal: options.signal,
 		service: 'emails',
 		labels: { op: 'emails.wait' }
 	});
+
+	const requireCode = options.requireCode ?? true;
+
+	return resolveOutcome(data, [
+		[ d => codeRegex != null && requireCode && (d == null || d.code == null || d.code === ''),
+			d => new ChallengeNoResultError('eşleşen e-posta bulundu ama code_regex bir kod çıkaramadı', { service: 'emails', data: d }) ],
+		[ () => true, 'ok' ],
+	], { service: 'emails' });
 }
 
 module.exports = {

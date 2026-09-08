@@ -1,5 +1,5 @@
 const { randomUUID } = require('crypto');
-const { ChallengeError, ChallengeTimeoutError } = require('./errors');
+const { ChallengeTimeoutError, ChallengeRequestError } = require('./errors');
 const getProjectKey = require('./auth-config');
 const getMonitoring = require('./monitoring');
 
@@ -156,7 +156,7 @@ async function sendRequest(url, options = {}) {
 				if (callerSignal?.aborted) {
 					emit('on_error', { ...evtBase, attempt: 1, phase: 'network', error: err });
 					emit('on_settled', { ...evtBase, method, url, attempts: 1, outcome: 'error', duration_ms: Date.now() - startedAt, error: err });
-					throw new ChallengeError('İstek çağıran tarafından iptal edildi', { service, data: err });
+					throw new ChallengeRequestError('İstek çağıran tarafından iptal edildi', { service, data: err });
 				}
 				const timeoutErr = new ChallengeTimeoutError('İstek zaman aşımına uğradı (istemci deadline)', {
 					service,
@@ -166,7 +166,7 @@ async function sendRequest(url, options = {}) {
 				emit('on_settled', { ...evtBase, method, url, attempts: 1, outcome: 'error', duration_ms: Date.now() - startedAt, error: timeoutErr });
 				throw timeoutErr;
 			}
-			const netErr = new ChallengeError(`Ağ isteği başarısız oldu: ${err.message}`, { service, data: err });
+			const netErr = new ChallengeRequestError(`Ağ isteği başarısız oldu: ${err.message}`, { service, data: err });
 			emit('on_error', { ...evtBase, attempt: 1, phase: 'network', error: netErr });
 			emit('on_settled', { ...evtBase, method, url, attempts: 1, outcome: 'error', duration_ms: Date.now() - startedAt, error: netErr });
 			throw netErr;
@@ -217,13 +217,13 @@ async function sendRequest(url, options = {}) {
 				(data && typeof data === 'object' && data.error) ||
 				(typeof data === 'string' && data) ||
 				`HTTP Hatası: ${response.status} ${response.statusText}`;
-			const err = new ChallengeError(errorMsg, { status: response.status, service, data });
+			const err = new ChallengeRequestError(errorMsg, { status: response.status, service, data });
 			emit('on_settled', { ...evtBase, method, url, attempts: 1, outcome: 'error', duration_ms: Date.now() - startedAt, error: err });
 			throw err;
 		}
 
 		if (data && typeof data === 'object' && data.success === false) {
-			const err = new ChallengeError(data.error || 'İşlem başarısız oldu', { status: response.status, service, data });
+			const err = new ChallengeRequestError(data.error || 'İşlem başarısız oldu', { status: response.status, service, data });
 			emit('on_settled', { ...evtBase, method, url, attempts: 1, outcome: 'error', duration_ms: Date.now() - startedAt, error: err });
 			throw err;
 		}
