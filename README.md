@@ -20,7 +20,7 @@ kullanır; `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış
 - **İptal**: her metod opsiyonel bir `signal` (AbortSignal) alır.
 - **Gözlemlenebilirlik**: `INSPECTOR_URL` set edilirse motor her isteği
   `@sqaft/reverse-inspector`'a `service: sqaft-challenges-sdk` + `op` facet'iyle bildirir
-  (OTP kodu / captcha token'ı / base64 görüntü maskelenir). Başarısız sonuçlar tek
+  (istek/yanıt gövdeleri maskesiz, kırpılmadan iletilir). Başarısız sonuçlar tek
   `settled(error)` + `phase: 'domain'` event'i olarak görünür.
 - **Env override**: `CHALLENGES_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile yerel Worker'a yönlendirme.
 - **Auth**: `CHALLENGES_PROJECT_KEY` set edilirse `X-Project-Key` header'ı eklenir.

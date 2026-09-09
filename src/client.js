@@ -4,7 +4,6 @@
 // kaldırıldı; artık `create_client({ monitoring })` doğal yolu kullanılıyor.)
 
 const { create_client } = require('@sqaft/reverse-client');
-const { redact_body } = require('./redact');
 const { ServiceTimeoutError, HttpError, OperationFailedError } = require('./errors/rule-errors');
 
 // Her çağrının kendi `rules`'unun BAŞINA eklenir (motorun prepend semantiği). Transport
@@ -33,7 +32,6 @@ function getClient() {
 				server_key: process.env.INSPECTOR_KEY,
 				service: 'sqaft-challenges-sdk',
 				labels: { env: process.env.NODE_ENV || 'dev' },
-				redact_body,
 			}
 			: undefined,
 	});
