@@ -1,7 +1,6 @@
 const config = require('../config');
 const { buildUrl, sendRequest } = require('../utils');
-const { resolveOutcome } = require('../outcome');
-const { ChallengeNoResultError } = require('../errors');
+const { WaitNoCodeError } = require('../errors/rule-errors');
 
 /**
  * Eşleşen bir e-posta gelene kadar senkron olarak bekler.
@@ -45,21 +44,24 @@ async function wait(options = {}) {
 
 	const url = buildUrl(config.emailsUrl, '/get-email', params);
 
-	const data = await sendRequest(url, {
+	// code_regex + requireCode mantığı "hangi kuralı dahil et"e indirgeniyor: kod zorunluysa
+	// eksik-kod kuralı öne konur, aksi halde sadece 'ok'. Sınıflandırma motorda çalışır
+	// (bkz. @sqaft/reverse-client "Rule kontratı").
+	const needCode = codeRegex != null && (options.requireCode ?? true);
+
+	return sendRequest(url, {
 		method: 'GET',
 		timeout: options.timeout,
 		signal: options.signal,
 		service: 'emails',
-		labels: { op: 'emails.wait' }
+		labels: { op: 'emails.wait' },
+		rules: needCode
+			? [
+				[ d => d == null || d.code == null || d.code === '', WaitNoCodeError ],
+				[ () => true, 'ok' ],
+			]
+			: [ [ () => true, 'ok' ] ],
 	});
-
-	const requireCode = options.requireCode ?? true;
-
-	return resolveOutcome(data, [
-		[ d => codeRegex != null && requireCode && (d == null || d.code == null || d.code === ''),
-			d => new ChallengeNoResultError('eşleşen e-posta bulundu ama code_regex bir kod çıkaramadı', { service: 'emails', data: d }) ],
-		[ () => true, 'ok' ],
-	], { service: 'emails' });
 }
 
 module.exports = {

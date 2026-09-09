@@ -1,20 +1,6 @@
-// Inspector monitoring — SDK'nın attığı her challenges isteğini `@sqaft/reverse-inspector`'a
-// bildirir (visa-slots-vfs/src/sdk/monitoring_config.js ile aynı desen). INSPECTOR_URL
-// set edilmemişse null döner → monitoring hiç kurulmaz, davranış birebir aynı.
-//
-// `@sqaft/reverse-client/monitoring` alt-path'i yalnızca saf `fetch` kodu içerir
-// (impit native binary GEREKMEZ) — bkz. o paketin README'si.
-
-let create_monitoring_observer;
-try {
-	({ create_monitoring_observer } = require('@sqaft/reverse-client/monitoring'));
-} catch {
-	// Paket yoksa/çözülemezse monitoring sessizce devre dışı — SDK'nın asıl işi etkilenmez.
-	create_monitoring_observer = null;
-}
-
 // Kimlik bilgisi / hassas alanları inspector'a giden gövdelerden siler. Motor hangi
-// API'ye konuştuğunu bilmediği için gövde maskeleme çağıranın sorumluluğu.
+// API'ye konuştuğunu bilmediği için gövde maskeleme çağıranın sorumluluğu —
+// `create_client({ monitoring: { redact_body } })` ile geçilir (bkz. src/client.js).
 //   - captcha task base64 görüntüsü (task.body), çözülen token'lar (token, solution,
 //     gRecaptchaResponse), sağlayıcı apiKey'i
 //   - e-posta/SMS içeriği (text, html) ve çıkarılan OTP kodu (code)
@@ -49,15 +35,4 @@ const redact_body = ({ body }) => {
 	}
 };
 
-module.exports = () => {
-	const server_url = process.env.INSPECTOR_URL;
-	if (!server_url || !create_monitoring_observer) return null;
-
-	return create_monitoring_observer({
-		server_url,
-		server_key: process.env.INSPECTOR_KEY,
-		service: 'sqaft-challenges-sdk',
-		labels: { env: process.env.NODE_ENV || 'dev' },
-		redact_body,
-	});
-};
+module.exports = { redact_body };

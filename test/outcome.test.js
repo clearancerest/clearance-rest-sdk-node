@@ -29,21 +29,23 @@ test('hata hiyerarşisi: hepsi ChallengeError', () => {
 	}
 });
 
-test('resolveOutcome: ilk eşleşen kural kazanır', () => {
+test('resolveOutcome: ilk eşleşen kural kazanır (paket şekli: [match, Class|tag])', () => {
 	const rules = [
-		[ d => d.a === 1, () => new ChallengeProviderError('a') ],
+		[ d => d.a === 1, ChallengeProviderError ],
 		[ () => true, 'ok' ],
 	];
-	assert.deepEqual(resolveOutcome({ a: 2 }, rules), { a: 2 });
+	// eşleşme (etiket) → gövdeyi döndür (eski SDK sözleşmesi)
+	assert.deepEqual(resolveOutcome({ a: 2 }, rules, { service: 'x' }), { a: 2 });
+	// sınıf → fırlat
 	assert.throws(() => resolveOutcome({ a: 1 }, rules), ChallengeProviderError);
 });
 
-test('resolveOutcome: hiç kural eşleşmezse ChallengeError', () => {
+test('resolveOutcome: hiç kural eşleşmezse ChallengeError (Unmatched → ChallengeError\'a çevrilir)', () => {
 	assert.throws(() => resolveOutcome({}, [[() => false, 'ok']]), ChallengeError);
 });
 
-test('resolveOutcome: mapper değer döndürebilir', () => {
-	assert.equal(resolveOutcome({ code: '42' }, [[() => true, (d) => d.code]]), '42');
+test('resolveOutcome: her eşleşen etikette gövde döner', () => {
+	assert.deepEqual(resolveOutcome({ code: '42' }, [[() => true, 'done']]), { code: '42' });
 });
 
 test('captchas.resolve: 2captcha code:ERROR_ → ChallengeProviderError', async () => {

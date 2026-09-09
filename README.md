@@ -2,11 +2,12 @@
 
 Sqaft Challenges mikroservisleri (`captchas`, `emails`, `numbers`) için hafif, sade JavaScript SDK'sı.
 
-Yalnızca **resolve** ve **wait** operasyonlarına odaklanır ve yerleşik `fetch` API'sini kullanır.
+Yalnızca **resolve** ve **wait** operasyonlarına odaklanır.
 
-Tek bağımlılık: `@sqaft/reverse-client` — ondan da yalnızca `/monitoring` alt-path'i
-(saf `fetch`, impit native binary GEREKTİRMEZ). `INSPECTOR_URL` set edilmemişse monitoring
-hiç kurulmaz.
+Tüm HTTP trafiği `@sqaft/reverse-client`'ın motorundan geçer: bağlantı havuzu, gövde
+parse, deklaratif yanıt sınıflandırması (`rules`) ve — `INSPECTOR_URL` set edilmişse —
+`@sqaft/reverse-inspector` monitoring'i buradan gelir. Motor `impit` (native binary)
+kullanır; `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış aynıdır.
 
 ---
 
@@ -17,9 +18,10 @@ hiç kurulmaz.
   `AbortSignal` (`timeout + 15sn`). Sunucu ölse ya da ağ sessizce düşse bile istek asla
   süresiz asılı kalmaz — `ChallengeTimeoutError` fırlatılır, otomatik retry yapılmaz.
 - **İptal**: her metod opsiyonel bir `signal` (AbortSignal) alır.
-- **Gözlemlenebilirlik**: `INSPECTOR_URL` set edilirse her istek `@sqaft/reverse-inspector`'a
-  `service: sqaft-challenges-sdk` + `op` facet'iyle bildirilir (OTP kodu / captcha token'ı /
-  base64 görüntü maskelenir).
+- **Gözlemlenebilirlik**: `INSPECTOR_URL` set edilirse motor her isteği
+  `@sqaft/reverse-inspector`'a `service: sqaft-challenges-sdk` + `op` facet'iyle bildirir
+  (OTP kodu / captcha token'ı / base64 görüntü maskelenir). Başarısız sonuçlar tek
+  `settled(error)` + `phase: 'domain'` event'i olarak görünür.
 - **Env override**: `CHALLENGES_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile yerel Worker'a yönlendirme.
 - **Auth**: `CHALLENGES_PROJECT_KEY` set edilirse `X-Project-Key` header'ı eklenir.
 - **Esnek Parametreler**: Hem `camelCase` hem de `snake_case` alan adlarını destekler.
@@ -137,19 +139,23 @@ try {
 
 ## `resolveOutcome` — kendi domain kuralların
 
-VFS'in `resolve_outcome` deseni SDK'dan da export edilir. Bir yanıtı deklaratif
-kurallarla sınıflandırıp tipli hata fırlatır ya da bir değer döndürür:
+`@sqaft/reverse-client`'ın `resolve_outcome`'u SDK'dan `resolveOutcome` adıyla da export
+edilir. Bir yanıtı deklaratif kurallarla sınıflandırır: ilk eşleşen kural kazanır,
+`[ matchFn, ErrorClass | 'etiket' ]`. Sınıf → `new Class(data)` fırlatılır; herhangi bir
+etiket eşleşirse gövde (`data`) döner. Hiçbiri eşleşmezse `ChallengeError`.
 
 ```javascript
-const { resolveOutcome } = require('@sqaft/challenges-sdk');
+const { resolveOutcome, ChallengeProviderError } = require('@sqaft/challenges-sdk');
 
-// [ matchFn, 'ok' | (data) => Error | (data) => value ] — ilk eşleşen kazanır
-const token = resolveOutcome(response, [
-  [ r => r.status === 'BLOCKED', r => new AccountBlockedError(r) ],
-  [ r => r.token,               r => r.token ],
-  [ () => true,                 r => new UnexpectedResponseError(r) ],
+const body = resolveOutcome(response, [
+  [ r => r.status === 'BLOCKED', ChallengeProviderError ],
+  [ () => true, 'ok' ],
 ]);
 ```
 
-Fırlatılan hataya, yanıt gövdesindeki korelasyon damgasından `request_id` otomatik
-taşınır (`stampRequestId` de ayrıca export edilir).
+> **Not:** rule şekli artık paketinki — eski `(data) => Error` factory fonksiyonları
+> DESTEKLENMİYOR. SDK'nın kendi servisleri (`captchas`/`emails`/`numbers`) bu kuralları
+> zaten `sendRequest(url, { rules })` ile **motor içinde** çalıştırıyor; motor içinde
+> çalışınca fırlatılan hata `request_id` korelasyonunu ve `phase: 'domain'` inspector
+> event'ini otomatik alır. `resolveOutcome` / `stampRequestId` yalnızca motor dışından
+> elle sınıflandırma yapan çağıranlar için korunuyor.

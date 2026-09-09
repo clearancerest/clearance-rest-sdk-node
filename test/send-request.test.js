@@ -19,7 +19,13 @@ function listen(handler) {
 		const server = http.createServer(handler);
 		server.listen(0, '127.0.0.1', () => {
 			const { port } = server.address();
-			resolve({ url: `http://127.0.0.1:${port}`, close: () => new Promise((r) => server.close(r)) });
+			resolve({
+				url: `http://127.0.0.1:${port}`,
+				// closeAllConnections: impit bağlantı havuzunu dispose etmediğimiz testlerde
+				// (deadline/abort) asılı kalan soketleri zorla kapatır — aksi halde
+				// server.close() ~30sn OS soket timeout'unu bekler.
+				close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }),
+			});
 		});
 	});
 }

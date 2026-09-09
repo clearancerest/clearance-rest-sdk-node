@@ -1,7 +1,7 @@
 const config = require('../config');
 const { buildUrl, sendRequest } = require('../utils');
-const { resolveOutcome } = require('../outcome');
-const { ChallengeRequestError, ChallengeNoResultError } = require('../errors');
+const { ChallengeRequestError } = require('../errors');
+const { WaitNoCodeError } = require('../errors/rule-errors');
 
 /**
  * Belirtilen numaraya SMS gelene kadar senkron olarak bekler.
@@ -45,21 +45,22 @@ async function wait(options = {}) {
 
 	const url = buildUrl(config.numbersUrl, '/sms/wait', params);
 
-	const data = await sendRequest(url, {
+	// bkz. emails.js — aynı desen.
+	const needCode = codeRegex != null && (options.requireCode ?? true);
+
+	return sendRequest(url, {
 		method: 'GET',
 		timeout: options.timeout,
 		signal: options.signal,
 		service: 'numbers',
-		labels: { op: 'numbers.wait' }
+		labels: { op: 'numbers.wait' },
+		rules: needCode
+			? [
+				[ d => d == null || d.code == null || d.code === '', WaitNoCodeError ],
+				[ () => true, 'ok' ],
+			]
+			: [ [ () => true, 'ok' ] ],
 	});
-
-	const requireCode = options.requireCode ?? true;
-
-	return resolveOutcome(data, [
-		[ d => codeRegex != null && requireCode && (d == null || d.code == null || d.code === ''),
-			d => new ChallengeNoResultError('eşleşen SMS bulundu ama code_regex bir kod çıkaramadı', { service: 'numbers', data: d }) ],
-		[ () => true, 'ok' ],
-	], { service: 'numbers' });
 }
 
 module.exports = {

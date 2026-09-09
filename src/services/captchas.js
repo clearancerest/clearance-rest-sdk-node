@@ -1,12 +1,11 @@
 const config = require('../config');
 const { buildUrl, sendRequest } = require('../utils');
-const { resolveOutcome } = require('../outcome');
+const { ChallengeRequestError } = require('../errors');
 const {
-	ChallengeRequestError,
-	ChallengeTimeoutError,
-	ChallengeProviderError,
-	ChallengeNoResultError,
-} = require('../errors');
+	CaptchaTimeoutError,
+	CaptchaProviderError,
+	CaptchaNoResultError,
+} = require('../errors/rule-errors');
 
 // Sağlayıcıdan bağımsız normalize edilmiş çözüm değeri (bkz. captchas API.md yanıt şekilleri):
 //   capsolver AntiTurnstile/ReCaptcha → solution.token (veya gRecaptchaResponse)
@@ -25,6 +24,16 @@ function solutionValue(d) {
 }
 
 const TERMINAL_OK = new Set(['solved', 'ready']);
+
+// captchas.js:72/78/82'deki üç eski provider kuralının birleşik eşleştiricisi — hangi
+// sağlayıcının hata döndürdüğünü CaptchaProviderError gövde şeklinden ayırt ediyor.
+function isProviderError(d) {
+	return d && (
+		d.errorId ||
+		(typeof d.code === 'string' && d.code.startsWith('ERROR_')) ||
+		(typeof d.status === 'string' && !TERMINAL_OK.has(d.status))
+	);
+}
 
 /**
  * Captcha çözüm isteği gönderir ve çözüm gelene kadar bekler.
@@ -53,6 +62,9 @@ async function resolve(options = {}) {
 	const body = { task: options.task };
 	if (options.provider) body.provider = options.provider;
 
+	// Sınıflandırma motora devredildi (bkz. @sqaft/reverse-client "Rule kontratı"): kural
+	// eşleşince motor `settled` yayılmadan ÖNCE tipli hatayı fırlatır, aynı `request_id`'ye
+	// `phase: 'domain'` bir event bağlar. `provider` gövdede olmadığı için `meta` ile geçilir.
 	const data = await sendRequest(url, {
 		method: 'POST',
 		body,
@@ -60,42 +72,21 @@ async function resolve(options = {}) {
 		signal: options.signal,
 		service: 'captchas',
 		labels: { op: 'captchas.resolve', provider },
+		meta: { provider },
+		rules: [
+			[ d => d && d.status === 'timeout', CaptchaTimeoutError ],
+			[ isProviderError, CaptchaProviderError ],
+			[ d => solutionValue(d) != null, 'ok' ],
+			[ () => true, CaptchaNoResultError ],
+		],
 	});
 
-	const resolved = resolveOutcome(data, [
-		// nonecap-browser poll-tabanlı timeout: { status: 'timeout' } (sendRequest 'error:timeout' bekler)
-		[ d => d && d.status === 'timeout',
-			d => new ChallengeTimeoutError('captcha çözümü zaman aşımına uğradı', {
-				service: 'captchas', waitedMs: d.waitedMs, jobId: d.jobId, data: d,
-			}) ],
-		// capsolver runtime hatası (genelde 502 olur ama 200 + errorId de mümkün)
-		[ d => d && d.errorId,
-			d => new ChallengeProviderError(d.errorDescription || `capsolver errorCode ${d.errorCode}`, {
-				service: 'captchas', provider: 'capsolver', providerCode: d.errorCode, data: d,
-			}) ],
-		// 2captcha: code === "ERROR_..." (HTTP 200 — sağlayıcı bir yanıt verdi)
-		[ d => d && typeof d.code === 'string' && d.code.startsWith('ERROR_'),
-			d => new ChallengeProviderError(`2captcha: ${d.code}`, {
-				service: 'captchas', provider: '2captcha', providerCode: d.code, data: d,
-			}) ],
-		// nonecap: solved/ready dışında bir terminal status (failed/cancelled/expired)
-		[ d => d && typeof d.status === 'string' && !TERMINAL_OK.has(d.status),
-			d => new ChallengeProviderError(`nonecap status: ${d.status}`, {
-				service: 'captchas', provider, providerCode: d.status, data: d,
-			}) ],
-		// başarı
-		[ d => solutionValue(d) != null, 'ok' ],
-		// gövde geldi ama token/solution yok
-		[ () => true,
-			d => new ChallengeNoResultError('captcha yanıtında token/solution yok', { service: 'captchas', data: d }) ],
-	], { service: 'captchas' });
-
-	Object.defineProperty(resolved, 'value', {
-		get: () => solutionValue(resolved),
+	Object.defineProperty(data, 'value', {
+		get: () => solutionValue(data),
 		enumerable: false,
 		configurable: true,
 	});
-	return resolved;
+	return data;
 }
 
 module.exports = {

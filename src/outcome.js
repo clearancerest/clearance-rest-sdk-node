@@ -1,18 +1,12 @@
-// resolve-outcome mekanizması — visa-slots-vfs'in src/utils/errors/resolve_outcome.js'i
-// ile aynı desen, challenges yanıtları için.
+// Geriye dönük uyum sarmalayıcısı. Asıl `resolve_outcome` mekanizması artık
+// `@sqaft/reverse-client`'ta ve SDK servisleri onu `sendRequest(url, { rules })` ile
+// MOTOR İÇİNDE çalıştırıyor (bkz. src/services/*.js). Bu modül yalnızca:
+//   - eski `resolveOutcome` / `stampRequestId` isimlerini koruyor (public API, README'de belgeli),
+//   - motor DIŞINDAN (bir yanıt elde edildikten sonra) elle sınıflandırma yapan çağıranlar için.
 //
-// Bir parsed yanıt gövdesini bir kural listesine göre sınıflandırır: ilk eşleşen kural
-// kazanır. Kural = [ matchFn, sonuç ]:
-//   - 'ok'                    → gövdeyi olduğu gibi DÖNDÜR
-//   - (data) => Error         → dönen hatayı (request_id damgalanmış) FIRLAT
-//   - (data) => başka değer   → dönen değeri DÖNDÜR
-// Hiçbir kural eşleşmezse ChallengeError fırlatılır.
-//
-// Fırlatılan her hataya, mümkünse @sqaft/reverse-client'ın parsed body'ye vurduğu
-// korelasyon damgasından `request_id` taşınır (inspector'da "şu HTTP isteği → şu domain
-// hatası" zinciri için). Çağıran taraf da kendi domain hatasını `resolveOutcome` ile ya
-// da doğrudan `stampRequestId` ile aynı zincire bağlayabilir.
-
+// Not: rule şekli artık paketinki — `[ match, ErrorClass | 'tag' ]`. Eski `(d) => Error`
+// factory şekli DESTEKLENMİYOR.
+const { resolve_outcome } = require('@sqaft/reverse-client');
 const { ChallengeError } = require('./errors');
 
 let read_request_id;
@@ -22,6 +16,8 @@ try {
 	read_request_id = null;
 }
 
+// Motor dışında sınıflandırırken korelasyon damgasını hataya elle taşır (motor içinde
+// çalışınca bunu motor yapıyor). `data.jobId` fallback'i challenges'a özgü nicelik.
 function stampRequestId(error, data) {
 	if (!error || typeof error !== 'object' || error.request_id !== undefined) return error;
 	const rid = (read_request_id && read_request_id(data)) || (data && data.jobId) || null;
@@ -29,24 +25,22 @@ function stampRequestId(error, data) {
 	return error;
 }
 
-/**
- * @param {any} data
- * @param {Array<[ (data:any)=>boolean, 'ok' | ((data:any)=>any) ]>} rules
- * @param {{ service?: string }} [ctx]
- */
 function resolveOutcome(data, rules, ctx = {}) {
-	for (const [match, result] of rules) {
-		if (!match(data)) continue;
-		if (result === 'ok') return data;
-		if (typeof result === 'function') {
-			const out = result(data);
-			if (out instanceof Error) throw stampRequestId(out, data);
-			return out;
-		}
+	try {
+		// Paket bir eşleşmede string outcome etiketi döner; eski SDK sözleşmesi her
+		// eşleşmede GÖVDEYİ döndürüyordu — uyum için etiketi yutup `data` döndürüyoruz.
+		resolve_outcome(data, rules, { ...ctx });
 		return data;
+	} catch (err) {
+		if (err && err.name === 'UnmatchedOutcomeError') {
+			// Paketin generic hatası yerine SDK'nın tabanını fırlat (eski davranış).
+			throw stampRequestId(
+				new ChallengeError('beklenmeyen challenge yanıtı', { service: ctx.service, data }),
+				data,
+			);
+		}
+		throw stampRequestId(err, data);
 	}
-
-	throw stampRequestId(new ChallengeError('beklenmeyen challenge yanıtı', { service: ctx.service, data }), data);
 }
 
 module.exports = { resolveOutcome, stampRequestId };

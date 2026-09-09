@@ -1,7 +1,7 @@
 const captchas = require('./services/captchas');
 const emails = require('./services/emails');
 const numbers = require('./services/numbers');
-const { flush } = require('./utils');
+const { flush } = require('./client');
 const { resolveOutcome, stampRequestId } = require('./outcome');
 const errors = require('./errors');
 
