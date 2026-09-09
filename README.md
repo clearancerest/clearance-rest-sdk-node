@@ -21,7 +21,8 @@ kullanır; `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış
 - **Gözlemlenebilirlik**: `INSPECTOR_URL` set edilirse motor her isteği
   `@sqaft/reverse-inspector`'a `service: sqaft-challenges-sdk` + `op` facet'iyle bildirir
   (istek/yanıt gövdeleri maskesiz, kırpılmadan iletilir). Başarısız sonuçlar tek
-  `settled(error)` + `phase: 'domain'` event'i olarak görünür.
+  `settled(error)` + `phase: 'domain'` event'i olarak görünür. Çağıran ek facet
+  label'ı ekleyebilir (`options.labels` veya `with_labels(...)` — bkz. "Labels").
 - **Env override**: `CHALLENGES_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile yerel Worker'a yönlendirme.
 - **Auth**: `CHALLENGES_PROJECT_KEY` set edilirse `X-Project-Key` header'ı eklenir.
 - **Esnek Parametreler**: Hem `camelCase` hem de `snake_case` alan adlarını destekler.
@@ -101,6 +102,49 @@ const sms = await challenges.numbers.wait({
 console.log(sms.code); // "123456"
 console.log(sms.body); // "Kodunuz 123456"
 ```
+
+---
+
+## Labels — inspector facet'leri
+
+`INSPECTOR_URL` açıkken her istek `@sqaft/reverse-inspector`'a bir `labels` objesi
+(key→value map) taşır — UI'da facet filtrelemenin temeli. SDK her isteğe kendi
+`op`'unu (`captchas.resolve` / `emails.wait` / `numbers.wait`), captcha'da ayrıca
+`provider`'ı ve `env`'i basar.
+
+Çağıran taraf **ek label** ekleyebilir (ör. hangi hesap / mission için çözüldüğü) —
+böylece inspector'da `account_id` ile filtreleyince challenge istekleri de sonuçlara
+girer. İki yol var:
+
+**1. Çağrı bazlı — `options.labels`:**
+
+```javascript
+await challenges.captchas.resolve({
+  provider: 'capsolver',
+  task: { /* ... */ },
+  labels: { account_id: 'acc_123', mission_code: 'deu' },
+});
+```
+
+**2. Bağlam bazlı — `with_labels(...)`** (`AsyncLocalStorage`; `fn` içindeki tüm SDK
+çağrılarına uygulanır, iç içe kullanılabilir):
+
+```javascript
+const { with_labels, captchas, emails } = require('@sqaft/challenges-sdk');
+
+await with_labels({ account_id: 'acc_123', mission_code: 'deu' }, async () => {
+  await captchas.resolve({ task: { /* ... */ } });
+  await emails.wait({ emailAccount: 'x@y.com', codeRegex: '\\d{6}' });
+});
+```
+
+`with_labels` `@sqaft/reverse-client`'tan olduğu gibi geçirilir; aynı bağlam motorun
+diğer client'larıyla (ör. `visa-slots-vfs`'in kendi istekleri) da paylaşıldığı için
+üst katmanda bir kez sarmalamak yeter.
+
+**Öncelik** (sonraki, öncekini ezer): `with_labels(...)` bağlamı → `options.labels` →
+SDK'nın kendi `op`/`provider`/`service` label'ları. Yani çağıran `op`'u ezemez;
+value'lar string'e coerce edilir, `null`/`undefined`/`''` düşer.
 
 ---
 

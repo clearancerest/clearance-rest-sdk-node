@@ -50,6 +50,9 @@ function isProviderError(d) {
  * @param {string} [options.provider='capsolver']
  * @param {number} [options.timeout]
  * @param {AbortSignal} [options.signal]
+ * @param {Record<string, any>} [options.labels] - inspector'a taşınacak ek facet
+ *   label'ları (ör. `{ account_id, mission_code }`). SDK'nın kendi `op`/`provider`
+ *   label'larını EZEMEZ; `with_labels(...)` bağlamıyla da birleşir (bkz. README "Labels").
  * @returns {Promise<any>}
  */
 async function resolve(options = {}) {
@@ -71,7 +74,8 @@ async function resolve(options = {}) {
 		timeout: options.timeout,
 		signal: options.signal,
 		service: 'captchas',
-		labels: { op: 'captchas.resolve', provider },
+		// Çağıranın label'ları önce; `op`/`provider` en sonda — SDK bunları koruyor.
+		labels: { ...options.labels, op: 'captchas.resolve', provider },
 		meta: { provider },
 		rules: [
 			[ d => d && d.status === 'timeout', CaptchaTimeoutError ],

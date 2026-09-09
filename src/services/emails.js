@@ -22,6 +22,9 @@ const { WaitNoCodeError } = require('../errors/rule-errors');
  * @param {number} [options.timeout] - Maksimum bekleme süresi (ms)
  * @param {AbortSignal} [options.signal] - çağıranın iptal sinyali
  * @param {boolean} [options.requireCode=true] - code_regex verildiyse kod zorunlu mu
+ * @param {Record<string, any>} [options.labels] - inspector'a taşınacak ek facet
+ *   label'ları (ör. `{ account_id, mission_code }`). SDK'nın `op` label'ını EZEMEZ;
+ *   `with_labels(...)` bağlamıyla da birleşir (bkz. README "Labels").
  * @returns {Promise<any>}
  */
 async function wait(options = {}) {
@@ -54,7 +57,8 @@ async function wait(options = {}) {
 		timeout: options.timeout,
 		signal: options.signal,
 		service: 'emails',
-		labels: { op: 'emails.wait' },
+		// Çağıranın label'ları önce; `op` en sonda — SDK bunu koruyor.
+		labels: { ...options.labels, op: 'emails.wait' },
 		rules: needCode
 			? [
 				[ d => d == null || d.code == null || d.code === '', WaitNoCodeError ],

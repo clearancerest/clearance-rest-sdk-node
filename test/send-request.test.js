@@ -144,3 +144,55 @@ test('monitoring: INSPECTOR_URL verilince /api/ingest çağrılır', async () =>
 		await inspector.close();
 	}
 });
+
+// Inspector'a giden `request` event'inin `labels`'ını döndüren yardımcı — yukarıdaki
+// monitoring testiyle aynı kurulum.
+async function captureRequestLabels(envExtra, call) {
+	const batches = [];
+	const inspector = await listen((req, res) => {
+		let b = '';
+		req.on('data', (c) => (b += c));
+		req.on('end', () => {
+			try { batches.push(JSON.parse(b)); } catch { /* ignore */ }
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end('{"ok":true}');
+		});
+	});
+	const api = await listen((req, res) => {
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: true, code: '999' }));
+	});
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: api.url, INSPECTOR_URL: inspector.url, INSPECTOR_KEY: '', ...envExtra });
+		await call(sdk);
+		await sdk.flush();
+		await new Promise((r) => setTimeout(r, 300));
+		await sdk.flush();
+		const events = batches.flatMap((b) => b.events || []);
+		return events.find((e) => e.type === 'request')?.labels ?? {};
+	} finally {
+		await api.close();
+		await inspector.close();
+	}
+}
+
+test('labels: options.labels inspector event\'ine taşınır, op ezilmez', async () => {
+	const labels = await captureRequestLabels({}, (sdk) => sdk.numbers.wait({
+		number: '+1',
+		timeout: 5000,
+		labels: { account_id: 'acc_123', mission_code: 'deu', op: 'ezme-denemesi' },
+	}));
+	assert.equal(labels.account_id, 'acc_123');
+	assert.equal(labels.mission_code, 'deu');
+	assert.equal(labels.op, 'numbers.wait');
+});
+
+test('labels: with_labels bağlamı SDK isteğine merge olur', async () => {
+	const labels = await captureRequestLabels({}, (sdk) => sdk.with_labels(
+		{ account_id: 'acc_456', mission_code: 'fra' },
+		() => sdk.numbers.wait({ number: '+1', timeout: 5000 }),
+	));
+	assert.equal(labels.account_id, 'acc_456');
+	assert.equal(labels.mission_code, 'fra');
+	assert.equal(labels.op, 'numbers.wait');
+});
