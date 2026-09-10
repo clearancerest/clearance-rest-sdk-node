@@ -2,7 +2,8 @@
 
 Sqaft Challenges mikroservisleri (`captchas`, `emails`, `numbers`) için hafif, sade JavaScript SDK'sı.
 
-Yalnızca **resolve** ve **wait** operasyonlarına odaklanır.
+Öncelikli olarak **resolve** ve **wait** operasyonlarına odaklanır; `numbers` ayrıca
+geçici numara kiralama (`rent`/`release`/`list` + referans veri) sağlar.
 
 Tüm HTTP trafiği `@sqaft/reverse-client`'ın motorundan geçer: bağlantı havuzu, gövde
 parse, deklaratif yanıt sınıflandırması (`rules`) ve — `INSPECTOR_URL` set edilmişse —
@@ -103,14 +104,56 @@ console.log(sms.code); // "123456"
 console.log(sms.body); // "Kodunuz 123456"
 ```
 
+> Numaranın kiralama süresi dolmuşsa (bugün yalnızca `herosms` provider'ında) `wait`
+> **`ChallengeRequestError`** fırlatır (`ChallengeTimeoutError` DEĞİL) —
+> `err.data.code === 'NUMBER_EXPIRED'` ile ayırt edilir.
+
+### Numbers: `rent` / `release` / `list`
+
+Geçici numara kiralama (Hero SMS) ve serbest bırakma. `rent` varsayılan olarak
+`provider: 'herosms'` kullanır.
+
+```javascript
+// Hero SMS'ten VFS Global (afp) için Endonezya (6) numarası kirala
+const { number } = await challenges.numbers.rent({
+  service: 'afp',
+  country: 6,
+  maxPrice: 0.3,     // Opsiyonel
+  operator: 'telkomsel', // Opsiyonel
+  timeout: 15000,
+});
+console.log(number.phoneNumber, number.expiresAt);
+
+// SMS'i bekle (yukarıdaki wait ile aynı)
+const sms = await challenges.numbers.wait({ number: number.phoneNumber, codeRegex: '\\d{4,6}', timeout: 120000 });
+
+// İş bitince serbest bırak (SMS geldiyse tamamlanır, gelmediyse iptal + iade)
+await challenges.numbers.release({ sid: number.sid });
+
+// Projenin tüm numaraları (her satırda `provider` alanı)
+const { numbers } = await challenges.numbers.list({ sync: true });
+```
+
+`quantity > 1` verilirse yanıt her zaman `{ numbers: [{ success, number|error }] }` dizisidir.
+
+### Numbers: referans veri — `countries` / `services` / `prices`
+
+```javascript
+const { countries } = await challenges.numbers.countries();            // provider: 'herosms'
+const { services }  = await challenges.numbers.services({ country: 6 });
+const { prices }    = await challenges.numbers.prices({ country: 6, service: 'afp' });
+// prices: { country, service, cost, count, physicalCount } — numara DEĞİL, toplu fiyat/stok
+```
+
 ---
 
 ## Labels — inspector facet'leri
 
 `INSPECTOR_URL` açıkken her istek `@sqaft/reverse-inspector`'a bir `labels` objesi
 (key→value map) taşır — UI'da facet filtrelemenin temeli. SDK her isteğe kendi
-`op`'unu (`captchas.resolve` / `emails.wait` / `numbers.wait`), captcha'da ayrıca
-`provider`'ı ve `env`'i basar.
+`op`'unu (`captchas.resolve` / `emails.wait` / `numbers.wait` / `numbers.rent` /
+`numbers.release` / `numbers.list` / `numbers.{countries,services,prices}`), captcha'da
+ve numbers'ın provider'lı çağrılarında ayrıca `provider`'ı basar.
 
 Çağıran taraf **ek label** ekleyebilir (ör. hangi hesap / mission için çözüldüğü) —
 böylece inspector'da `account_id` ile filtreleyince challenge istekleri de sonuçlara

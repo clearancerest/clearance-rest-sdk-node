@@ -10,6 +10,10 @@ const { WaitNoCodeError } = require('../errors/rule-errors');
  * eşleşen SMS'ten kod çıkarılamadıysa ChallengeNoResultError fırlatır
  * (`requireCode: false` ile kapatılabilir).
  *
+ * Numaranın kiralama süresi dolmuşsa (bugün yalnızca `herosms` provider'ında
+ * geçerli) ChallengeRequestError fırlatır — `err.data.code === 'NUMBER_EXPIRED'`
+ * ile timeout'tan ayırt edilir (bkz. src/errors/rule-errors.js NumberExpiredError).
+ *
  * @param {object} options
  * @param {string} options.number - SMS'in bekleneceği alıcı numara (E.164, örn. +905321112233) (Zorunlu)
  * @param {number} [options.timestamp] - Bu andan sonra gelen SMS'ler dikkate alınır (ms veya saniye)
@@ -67,6 +71,202 @@ async function wait(options = {}) {
 	});
 }
 
+// rent/release/list ve referans-veri metotları wait'ten farklı: uzun poll
+// yapmazlar, düz istek/yanıttır. Yanıt zarfı ({ success, ... }) transport
+// kurallarınca ele alınır (src/client.js): { success: false } ->
+// OperationFailedError, HTTP hata -> HttpError. Bu yüzden burada `rules`
+// verilmez (varsayılan: [ [ () => true, 'ok' ] ]).
+
+// Çağıranın label'ları önce; `op` (+ varsa `provider`) en sonda — SDK bunları
+// koruyor, çağıran ezemez (captchas.resolve ile aynı desen).
+function labelsFor(op, options, provider) {
+	const labels = { ...options.labels, op };
+	if (provider) labels.provider = provider;
+	return labels;
+}
+
+/**
+ * Bir veya birden fazla numara kiralar (`POST /providers/{provider}/rent`).
+ *
+ * Twilio ile herosms'in kiralama parametreleri farklıdır — bu metot herosms'e
+ * göre şekillenir (varsayılan `provider: 'herosms'`). Twilio için
+ * `{ provider: 'twilio', phoneNumbers: [...] }` geçilebilir.
+ *
+ * @param {object} options
+ * @param {string} [options.provider='herosms']
+ * @param {string} [options.service] - herosms servis kodu (ör. 'afp' = VFS Global) (herosms'te zorunlu)
+ * @param {number|string} [options.country] - herosms sayısal ülke id'si (herosms'te zorunlu)
+ * @param {number} [options.quantity] - kaç numara (1-20); verilirse yanıt her zaman `numbers[]`
+ * @param {number} [options.maxPrice] - aktivasyon başına üst fiyat (veya max_price)
+ * @param {string} [options.operator] - operatör filtresi
+ * @param {string} [options.phoneException] - hariç tutulacak numara önekleri (veya phone_exception)
+ * @param {string|string[]} [options.phoneNumbers] - twilio için E.164 numara(lar) (veya phone_numbers / phoneNumber)
+ * @param {number} [options.timeout]
+ * @param {AbortSignal} [options.signal]
+ * @param {Record<string, any>} [options.labels]
+ * @returns {Promise<any>}
+ */
+async function rent(options = {}) {
+	const provider = options.provider || 'herosms';
+	const body = {};
+
+	if (options.service !== undefined) body.service = options.service;
+	if (options.country !== undefined) body.country = options.country;
+	if (options.quantity !== undefined) body.quantity = options.quantity;
+
+	const maxPrice = options.maxPrice ?? options.max_price;
+	if (maxPrice !== undefined) body.max_price = maxPrice;
+
+	if (options.operator !== undefined) body.operator = options.operator;
+
+	const phoneException = options.phoneException ?? options.phone_exception;
+	if (phoneException !== undefined) body.phone_exception = phoneException;
+
+	const phoneNumbers = options.phoneNumbers ?? options.phone_numbers;
+	if (phoneNumbers !== undefined) body.phone_numbers = phoneNumbers;
+	const phoneNumber = options.phoneNumber ?? options.phone_number;
+	if (phoneNumber !== undefined) body.phone_number = phoneNumber;
+
+	if (provider === 'herosms') {
+		if (!body.service) throw new ChallengeRequestError('service parametresi zorunludur.', { service: 'numbers' });
+		if (body.country === undefined || body.country === null || body.country === '') {
+			throw new ChallengeRequestError('country parametresi zorunludur.', { service: 'numbers' });
+		}
+	}
+
+	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/rent`), {
+		method: 'POST',
+		body,
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.rent', options, provider),
+		meta: { provider },
+	});
+}
+
+/**
+ * Bir numarayı serbest bırakır (`POST /numbers/release`). Provider satırdan
+ * otomatik belirlenir — herosms'te SMS geldiyse aktivasyon tamamlanır,
+ * gelmediyse iptal edilip bakiye iade edilir.
+ *
+ * @param {object} options
+ * @param {string} options.sid - `numbers/list` cevabındaki `sid` (Twilio'nun providerSid'i de kabul edilir)
+ * @param {number} [options.timeout]
+ * @param {AbortSignal} [options.signal]
+ * @param {Record<string, any>} [options.labels]
+ * @returns {Promise<any>}
+ */
+async function release(options = {}) {
+	if (!options.sid) {
+		throw new ChallengeRequestError('sid parametresi zorunludur.', { service: 'numbers' });
+	}
+	return sendRequest(buildUrl(config.numbersUrl, '/numbers/release'), {
+		method: 'POST',
+		body: { sid: options.sid },
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.release', options),
+	});
+}
+
+/**
+ * Projeye ait tüm numaraları listeler (`GET /numbers/list`). Her satırda
+ * `provider` alanı vardır (`twilio` / `mobile` / `herosms`).
+ *
+ * @param {object} [options]
+ * @param {boolean} [options.sync=false] - `true` ise önce Twilio + Hero SMS ile uzlaşır (yazma yan etkisi)
+ * @param {number} [options.timeout]
+ * @param {AbortSignal} [options.signal]
+ * @param {Record<string, any>} [options.labels]
+ * @returns {Promise<any>}
+ */
+async function list(options = {}) {
+	const params = {};
+	if (options.sync) params.sync = 'true';
+	return sendRequest(buildUrl(config.numbersUrl, '/numbers/list', params), {
+		method: 'GET',
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.list', options),
+	});
+}
+
+/**
+ * Provider'ın desteklediği ülkeleri listeler
+ * (`GET /providers/{provider}/countries`).
+ *
+ * @param {object} [options]
+ * @param {string} [options.provider='herosms']
+ * @returns {Promise<any>}
+ */
+async function countries(options = {}) {
+	const provider = options.provider || 'herosms';
+	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/countries`), {
+		method: 'GET',
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.countries', options, provider),
+		meta: { provider },
+	});
+}
+
+/**
+ * herosms servis kodlarını listeler (`GET /providers/herosms/services`).
+ *
+ * @param {object} [options]
+ * @param {number|string} [options.country] - o ülkede sunulan servislerle sınırla
+ * @returns {Promise<any>}
+ */
+async function services(options = {}) {
+	const provider = options.provider || 'herosms';
+	const params = {};
+	if (options.country !== undefined) params.country = options.country;
+	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/services`, params), {
+		method: 'GET',
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.services', options, provider),
+		meta: { provider },
+	});
+}
+
+/**
+ * Bir ülke + servis için fiyat/stok (`GET /providers/herosms/prices`).
+ *
+ * @param {object} options
+ * @param {number|string} options.country - herosms sayısal ülke id'si
+ * @param {string} options.service - herosms servis kodu
+ * @returns {Promise<any>}
+ */
+async function prices(options = {}) {
+	const provider = options.provider || 'herosms';
+	if (options.country === undefined || options.country === null || options.country === '') {
+		throw new ChallengeRequestError('country parametresi zorunludur.', { service: 'numbers' });
+	}
+	if (!options.service) {
+		throw new ChallengeRequestError('service parametresi zorunludur.', { service: 'numbers' });
+	}
+	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/prices`, { country: options.country, service: options.service }), {
+		method: 'GET',
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.prices', options, provider),
+		meta: { provider },
+	});
+}
+
 module.exports = {
 	wait,
+	rent,
+	release,
+	list,
+	countries,
+	services,
+	prices,
 };

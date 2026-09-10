@@ -1,6 +1,6 @@
 {
   "name": "@sqaft/challenges-sdk",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "SDK for sqaft challenges services (Captchas, Emails, Numbers)",
   "main": "src/index.js",
   "scripts": {
