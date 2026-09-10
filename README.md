@@ -142,7 +142,13 @@ const { numbers } = await challenges.numbers.list({ sync: true });
 const { countries } = await challenges.numbers.countries();            // provider: 'herosms'
 const { services }  = await challenges.numbers.services({ country: 6 });
 const { prices }    = await challenges.numbers.prices({ country: 6, service: 'afp' });
-// prices: { country, service, cost, count, physicalCount } — numara DEĞİL, toplu fiyat/stok
+// prices: { country, service, cost, count, physicalCount } — numara DEĞİL, retail fiyat/stok
+
+const { offers } = await challenges.numbers.offers({ country: 6, service: 'afp' });
+// offers: { retailPrice, bestAvailable, marketLowest, count, offers: [{price, count}] }
+// offers[] = hesabın rank'ine göre alınabilen kademeler; kullanmak için
+//   rent({ service:'afp', country:6, maxPrice: offers.offers[0].price })
+// marketLowest = piyasadaki en düşük (bu hesap için alınamayabilir — rank ile açılır)
 ```
 
 ---
@@ -152,8 +158,8 @@ const { prices }    = await challenges.numbers.prices({ country: 6, service: 'af
 `INSPECTOR_URL` açıkken her istek `@sqaft/reverse-inspector`'a bir `labels` objesi
 (key→value map) taşır — UI'da facet filtrelemenin temeli. SDK her isteğe kendi
 `op`'unu (`captchas.resolve` / `emails.wait` / `numbers.wait` / `numbers.rent` /
-`numbers.release` / `numbers.list` / `numbers.{countries,services,prices}`), captcha'da
-ve numbers'ın provider'lı çağrılarında ayrıca `provider`'ı basar.
+`numbers.release` / `numbers.list` / `numbers.{countries,services,prices,offers}`),
+captcha'da ve numbers'ın provider'lı çağrılarında ayrıca `provider`'ı basar.
 
 Çağıran taraf **ek label** ekleyebilir (ör. hangi hesap / mission için çözüldüğü) —
 böylece inspector'da `account_id` ile filtreleyince challenge istekleri de sonuçlara

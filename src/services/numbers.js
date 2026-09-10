@@ -261,6 +261,35 @@ async function prices(options = {}) {
 	});
 }
 
+/**
+ * Kademeli fiyat teklifleri (`GET /providers/herosms/offers`) —
+ * `{ retailPrice, bestAvailable, marketLowest, count, offers: [{price, count}] }`.
+ * `offers` hesabın rank'ine göre gerçekten alınabilen kademelerdir; bir teklifi
+ * kullanmak için `rent({ maxPrice: offer.price })`.
+ *
+ * @param {object} options
+ * @param {number|string} options.country
+ * @param {string} options.service
+ * @returns {Promise<any>}
+ */
+async function offers(options = {}) {
+	const provider = options.provider || 'herosms';
+	if (options.country === undefined || options.country === null || options.country === '') {
+		throw new ChallengeRequestError('country parametresi zorunludur.', { service: 'numbers' });
+	}
+	if (!options.service) {
+		throw new ChallengeRequestError('service parametresi zorunludur.', { service: 'numbers' });
+	}
+	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/offers`, { country: options.country, service: options.service }), {
+		method: 'GET',
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.offers', options, provider),
+		meta: { provider },
+	});
+}
+
 module.exports = {
 	wait,
 	rent,
@@ -269,4 +298,5 @@ module.exports = {
 	countries,
 	services,
 	prices,
+	offers,
 };
