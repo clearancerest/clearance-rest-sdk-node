@@ -142,3 +142,95 @@ test('wait: 409 NUMBER_EXPIRED -> ChallengeRequestError, timeout DEĞİL', async
 		await srv.close();
 	}
 });
+
+test('rentCheapest: offers().bestAvailable ile rent() çağırır, marketLowest DEĞİL', async () => {
+	const seen = [];
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => (raw += c));
+		req.on('end', () => {
+			seen.push({ method: req.method, url: req.url, body: raw ? JSON.parse(raw) : null });
+
+			if (req.url.startsWith('/providers/herosms/offers')) {
+				res.writeHead(200, { 'content-type': 'application/json' });
+				res.end(JSON.stringify({
+					success: true,
+					offers: {
+						country: 6, service: 'afp',
+						retailPrice: 0.5, bestAvailable: 0.3, marketLowest: 0.1,
+						count: 12, offers: [{ price: 0.3, count: 12 }, { price: 0.5, count: 40 }],
+					},
+				}));
+				return;
+			}
+
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ success: true, number: { sid: 'abc', provider: 'herosms', phoneNumber: '+62999' } }));
+		});
+	});
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.numbers.rentCheapest({ service: 'afp', country: 6, timeout: 5000 });
+
+		assert.equal(out.number.sid, 'abc');
+		assert.equal(seen.length, 2);
+		assert.ok(seen[0].url.startsWith('/providers/herosms/offers'));
+		assert.equal(seen[1].url, '/providers/herosms/rent');
+		assert.deepEqual(seen[1].body, { service: 'afp', country: 6, max_price: 0.3 });
+	} finally {
+		await srv.close();
+	}
+});
+
+test('rentCheapest: bestAvailable yoksa offers[0].price kullanılır', async () => {
+	const seen = [];
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => (raw += c));
+		req.on('end', () => {
+			seen.push({ url: req.url, body: raw ? JSON.parse(raw) : null });
+
+			if (req.url.startsWith('/providers/herosms/offers')) {
+				res.writeHead(200, { 'content-type': 'application/json' });
+				res.end(JSON.stringify({
+					success: true,
+					offers: { country: 6, service: 'afp', count: 5, offers: [{ price: 0.4, count: 5 }] },
+				}));
+				return;
+			}
+
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ success: true, number: { sid: 'xyz' } }));
+		});
+	});
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		await sdk.numbers.rentCheapest({ service: 'afp', country: 6, timeout: 5000 });
+
+		assert.deepEqual(seen[1].body, { service: 'afp', country: 6, max_price: 0.4 });
+	} finally {
+		await srv.close();
+	}
+});
+
+test('rentCheapest: stok yoksa (count=0) rent() hiç çağrılmadan ChallengeRequestError fırlatır', async () => {
+	let rentCalled = false;
+	const srv = await listen((req, res) => {
+		if (req.url.startsWith('/providers/herosms/rent')) rentCalled = true;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({
+			success: true,
+			offers: { country: 6, service: 'afp', count: 0, offers: [] },
+		}));
+	});
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		await assert.rejects(
+			() => sdk.numbers.rentCheapest({ service: 'afp', country: 6, timeout: 5000 }),
+			(e) => e.name === 'ChallengeRequestError',
+		);
+		assert.equal(rentCalled, false);
+	} finally {
+		await srv.close();
+	}
+});

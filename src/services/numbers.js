@@ -290,9 +290,76 @@ async function offers(options = {}) {
 	});
 }
 
+/**
+ * `offers()` + `rent()` adımlarını tek çağrıda birleştirir: hesabın rank'ine
+ * göre gerçekten alınabilen en ucuz teklifi (`bestAvailable`) bulup o fiyatla
+ * tek bir numara kiralar (bkz. README "Kademeli fiyat teklifleri").
+ *
+ * `marketLowest` KULLANILMAZ — piyasa tabanıdır, düşük rank'li bir hesapta bu
+ * fiyatla `rent()` çağırmak `WRONG_MAX_PRICE` ile döner. `offers.offers[]`
+ * zaten artan fiyata sıralı geldiği için stok varken `bestAvailable` yoksa
+ * ilk kademeye düşülür.
+ *
+ * @param {object} options
+ * @param {string} [options.provider='herosms']
+ * @param {string} options.service - herosms servis kodu (ör. 'afp' = VFS Global) (Zorunlu)
+ * @param {number|string} options.country - herosms sayısal ülke id'si (Zorunlu)
+ * @param {string} [options.operator] - operatör filtresi (rent()'e geçirilir)
+ * @param {string} [options.phoneException] - hariç tutulacak numara önekleri (veya phone_exception)
+ * @param {number} [options.timeout] - hem offers hem rent isteğine uygulanır
+ * @param {AbortSignal} [options.signal]
+ * @param {Record<string, any>} [options.labels]
+ * @returns {Promise<any>} rent()'in döndürdüğü ile aynı şekil (`{ success, number }`)
+ */
+async function rentCheapest(options = {}) {
+	const provider = options.provider || 'herosms';
+
+	// İki alt çağrı da kendi gerçek `op` etiketini taşır (numbers.offers /
+	// numbers.rent) — burada yalnızca ikisini birbirine bağlayan bir iz eklenir.
+	const labels = { ...options.labels, via: 'numbers.rent_cheapest' };
+
+	const { offers: offer } = await offers({
+		provider,
+		country: options.country,
+		service: options.service,
+		timeout: options.timeout,
+		signal: options.signal,
+		labels,
+	});
+
+	if (!offer || !offer.count) {
+		throw new ChallengeRequestError('Bu ülke/servis için stokta numara yok.', {
+			service: 'numbers',
+			data: offer,
+		});
+	}
+
+	const maxPrice = offer.bestAvailable ?? offer.offers?.[0]?.price;
+
+	if (maxPrice === undefined) {
+		throw new ChallengeRequestError('Fiyat teklifi bulunamadı.', {
+			service: 'numbers',
+			data: offer,
+		});
+	}
+
+	return rent({
+		provider,
+		service: options.service,
+		country: options.country,
+		maxPrice,
+		operator: options.operator,
+		phoneException: options.phoneException ?? options.phone_exception,
+		timeout: options.timeout,
+		signal: options.signal,
+		labels,
+	});
+}
+
 module.exports = {
 	wait,
 	rent,
+	rentCheapest,
 	release,
 	list,
 	countries,
