@@ -50,21 +50,6 @@ class OperationFailedError extends ChallengeRequestError {
 	}
 }
 
-// numbers.wait: numaranın kiralama süresi doldu / serbest bırakıldı — Worker
-// HTTP 409 + { code: 'NUMBER_EXPIRED' } döner (bugün yalnızca herosms provider'ı
-// üretir). Bir ChallengeTimeoutError DEĞİLDİR: "hâlâ bekle, gelebilir" değil
-// "bu numara artık SMS alamaz" anlamına gelir - çağıran taraf bu ikisini
-// `instanceof ChallengeTimeoutError` ile ayırır, ayrıntı için `err.data.code`.
-class NumberExpiredError extends ChallengeRequestError {
-	constructor(body, meta) {
-		super((body && body.error) || 'numara artık müsait değil (kiralama süresi doldu)', {
-			service: meta?.service ?? 'numbers',
-			status: meta?.status ?? 409,
-			data: body,
-		});
-	}
-}
-
 // ── captchas.resolve kuralları ──────────────────────────────────────────────
 
 // nonecap-browser poll-tabanlı timeout: { status: 'timeout' } (sendRequest 'error:timeout'
@@ -130,7 +115,6 @@ module.exports = {
 	ServiceTimeoutError,
 	HttpError,
 	OperationFailedError,
-	NumberExpiredError,
 	CaptchaTimeoutError,
 	CaptchaProviderError,
 	CaptchaNoResultError,

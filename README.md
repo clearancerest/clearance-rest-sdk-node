@@ -104,10 +104,6 @@ console.log(sms.code); // "123456"
 console.log(sms.body); // "Kodunuz 123456"
 ```
 
-> Numaranın kiralama süresi dolmuşsa (bugün yalnızca `herosms` provider'ında) `wait`
-> **`ChallengeRequestError`** fırlatır (`ChallengeTimeoutError` DEĞİL) —
-> `err.data.code === 'NUMBER_EXPIRED'` ile ayırt edilir.
-
 ### Numbers: `rent` / `release` / `list`
 
 Geçici numara kiralama (Hero SMS) ve serbest bırakma. `rent` varsayılan olarak

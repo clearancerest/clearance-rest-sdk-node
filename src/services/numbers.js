@@ -10,10 +10,6 @@ const { WaitNoCodeError } = require('../errors/rule-errors');
  * eşleşen SMS'ten kod çıkarılamadıysa ChallengeNoResultError fırlatır
  * (`requireCode: false` ile kapatılabilir).
  *
- * Numaranın kiralama süresi dolmuşsa (bugün yalnızca `herosms` provider'ında
- * geçerli) ChallengeRequestError fırlatır — `err.data.code === 'NUMBER_EXPIRED'`
- * ile timeout'tan ayırt edilir (bkz. src/errors/rule-errors.js NumberExpiredError).
- *
  * @param {object} options
  * @param {string} options.number - SMS'in bekleneceği alıcı numara (E.164, örn. +905321112233) (Zorunlu)
  * @param {number} [options.timestamp] - Bu andan sonra gelen SMS'ler dikkate alınır (ms veya saniye)

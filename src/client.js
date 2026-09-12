@@ -4,18 +4,13 @@
 // kaldırıldı; artık `create_client({ monitoring })` doğal yolu kullanılıyor.)
 
 const { create_client } = require('@sqaft/reverse-client');
-const { ServiceTimeoutError, HttpError, OperationFailedError, NumberExpiredError } = require('./errors/rule-errors');
+const { ServiceTimeoutError, HttpError, OperationFailedError } = require('./errors/rule-errors');
 
 // Her çağrının kendi `rules`'unun BAŞINA eklenir (motorun prepend semantiği). Transport
 // düzeyi sınıflandırma — HTTP status'e ihtiyaç var, motor `meta.status` veriyor. Terminal
 // 'ok' / catch-all'ı servis kuralları veriyor, bu yüzden burada catch-all YOK.
-//
-// NUMBER_EXPIRED kuralı HttpError'dan ÖNCE gelmeli: Worker bunu 409 ile döner,
-// generic HttpError kuralı (status >= 300) onu yutardı ve çağıran "süresi doldu"
-// ile "geçici HTTP hatası"nı ayıramazdı.
 const TRANSPORT_RULES = [
 	[ (b) => b && typeof b === 'object' && b.error === 'timeout', ServiceTimeoutError ],
-	[ (b) => b && typeof b === 'object' && b.code === 'NUMBER_EXPIRED', NumberExpiredError ],
 	[ (b, m) => m.status != null && (m.status < 200 || m.status >= 300), HttpError ],
 	[ (b) => b && typeof b === 'object' && b.success === false, OperationFailedError ],
 ];

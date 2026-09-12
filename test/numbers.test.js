@@ -127,22 +127,6 @@ test('prices: country + service query string', async () => {
 	}
 });
 
-test('wait: 409 NUMBER_EXPIRED -> ChallengeRequestError, timeout DEĞİL', async () => {
-	const srv = await jsonServer(409, { success: false, error: 'numara artık müsait değil', code: 'NUMBER_EXPIRED' });
-	try {
-		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
-		await assert.rejects(
-			() => sdk.numbers.wait({ number: '+62999', timeout: 5000 }),
-			(err) =>
-				err instanceof sdk.ChallengeRequestError &&
-				!(err instanceof sdk.ChallengeTimeoutError) &&
-				err.data?.code === 'NUMBER_EXPIRED',
-		);
-	} finally {
-		await srv.close();
-	}
-});
-
 test('rentCheapest: offers().bestAvailable ile rent() çağırır, marketLowest DEĞİL', async () => {
 	const seen = [];
 	const srv = await listen((req, res) => {
