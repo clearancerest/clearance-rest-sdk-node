@@ -258,43 +258,8 @@ async function prices(options = {}) {
 }
 
 /**
- * Kademeli fiyat teklifleri (`GET /providers/herosms/offers`) —
- * `{ retailPrice, bestAvailable, marketLowest, count, offers: [{price, count}] }`.
- * `offers` hesabın rank'ine göre gerçekten alınabilen kademelerdir; bir teklifi
- * kullanmak için `rent({ maxPrice: offer.price })`.
- *
- * @param {object} options
- * @param {number|string} options.country
- * @param {string} options.service
- * @returns {Promise<any>}
- */
-async function offers(options = {}) {
-	const provider = options.provider || 'herosms';
-	if (options.country === undefined || options.country === null || options.country === '') {
-		throw new ChallengeRequestError('country parametresi zorunludur.', { service: 'numbers' });
-	}
-	if (!options.service) {
-		throw new ChallengeRequestError('service parametresi zorunludur.', { service: 'numbers' });
-	}
-	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/offers`, { country: options.country, service: options.service }), {
-		method: 'GET',
-		timeout: options.timeout,
-		signal: options.signal,
-		service: 'numbers',
-		labels: labelsFor('numbers.offers', options, provider),
-		meta: { provider },
-	});
-}
-
-/**
- * `offers()` + `rent()` adımlarını tek çağrıda birleştirir: hesabın rank'ine
- * göre gerçekten alınabilen en ucuz teklifi (`bestAvailable`) bulup o fiyatla
- * tek bir numara kiralar (bkz. README "Kademeli fiyat teklifleri").
- *
- * `marketLowest` KULLANILMAZ — piyasa tabanıdır, düşük rank'li bir hesapta bu
- * fiyatla `rent()` çağırmak `WRONG_MAX_PRICE` ile döner. `offers.offers[]`
- * zaten artan fiyata sıralı geldiği için stok varken `bestAvailable` yoksa
- * ilk kademeye düşülür.
+ * `prices()` + `rent()` adımlarını tek çağrıda birleştirir: bir ülke+servis
+ * için retail fiyat/stok bakıp stok varsa o fiyatla tek bir numara kiralar.
  *
  * @param {object} options
  * @param {string} [options.provider='herosms']
@@ -302,7 +267,7 @@ async function offers(options = {}) {
  * @param {number|string} options.country - herosms sayısal ülke id'si (Zorunlu)
  * @param {string} [options.operator] - operatör filtresi (rent()'e geçirilir)
  * @param {string} [options.phoneException] - hariç tutulacak numara önekleri (veya phone_exception)
- * @param {number} [options.timeout] - hem offers hem rent isteğine uygulanır
+ * @param {number} [options.timeout] - hem prices hem rent isteğine uygulanır
  * @param {AbortSignal} [options.signal]
  * @param {Record<string, any>} [options.labels]
  * @returns {Promise<any>} rent()'in döndürdüğü ile aynı şekil (`{ success, number }`)
@@ -310,11 +275,11 @@ async function offers(options = {}) {
 async function rentCheapest(options = {}) {
 	const provider = options.provider || 'herosms';
 
-	// İki alt çağrı da kendi gerçek `op` etiketini taşır (numbers.offers /
+	// İki alt çağrı da kendi gerçek `op` etiketini taşır (numbers.prices /
 	// numbers.rent) — burada yalnızca ikisini birbirine bağlayan bir iz eklenir.
 	const labels = { ...options.labels, via: 'numbers.rent_cheapest' };
 
-	const { offers: offer } = await offers({
+	const { prices: price } = await prices({
 		provider,
 		country: options.country,
 		service: options.service,
@@ -323,19 +288,17 @@ async function rentCheapest(options = {}) {
 		labels,
 	});
 
-	if (!offer || !offer.count) {
+	if (!price || !price.count) {
 		throw new ChallengeRequestError('Bu ülke/servis için stokta numara yok.', {
 			service: 'numbers',
-			data: offer,
+			data: price,
 		});
 	}
 
-	const maxPrice = offer.bestAvailable ?? offer.offers?.[0]?.price;
-
-	if (maxPrice === undefined) {
-		throw new ChallengeRequestError('Fiyat teklifi bulunamadı.', {
+	if (price.cost == null) {
+		throw new ChallengeRequestError('Fiyat bilgisi bulunamadı.', {
 			service: 'numbers',
-			data: offer,
+			data: price,
 		});
 	}
 
@@ -343,7 +306,7 @@ async function rentCheapest(options = {}) {
 		provider,
 		service: options.service,
 		country: options.country,
-		maxPrice,
+		maxPrice: price.cost,
 		operator: options.operator,
 		phoneException: options.phoneException ?? options.phone_exception,
 		timeout: options.timeout,
@@ -361,5 +324,4 @@ module.exports = {
 	countries,
 	services,
 	prices,
-	offers,
 };

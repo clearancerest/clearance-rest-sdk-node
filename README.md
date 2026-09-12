@@ -140,18 +140,11 @@ const { services }  = await challenges.numbers.services({ country: 6 });
 const { prices }    = await challenges.numbers.prices({ country: 6, service: 'afp' });
 // prices: { country, service, cost, count, physicalCount } — numara DEĞİL, retail fiyat/stok
 
-const { offers } = await challenges.numbers.offers({ country: 6, service: 'afp' });
-// offers: { retailPrice, bestAvailable, marketLowest, count, offers: [{price, count}] }
-// offers[] = hesabın rank'ine göre alınabilen kademeler; kullanmak için
-//   rent({ service:'afp', country:6, maxPrice: offers.offers[0].price })
-// marketLowest = piyasadaki en düşük (bu hesap için alınamayabilir — rank ile açılır)
-
-// offers() + rent() adımlarını tek çağrıda birleştirir: bestAvailable (rank'e
-// göre gerçekten alınabilen en ucuz teklif) ile tek bir numara kiralar.
-// marketLowest KULLANILMAZ — düşük rank'li hesapta rent() WRONG_MAX_PRICE döner.
+// prices() + rent() adımlarını tek çağrıda birleştirir: retail fiyatla tek bir
+// numara kiralar.
 const cheapest = await challenges.numbers.rentCheapest({ service: 'afp', country: 6 });
 // cheapest: rent()'le aynı şekil -> { success, number }. Stokta numara yoksa
-// (offers().count === 0) rent() hiç çağrılmadan ChallengeRequestError fırlatır.
+// (prices().count === 0) rent() hiç çağrılmadan ChallengeRequestError fırlatır.
 ```
 
 ---
@@ -161,7 +154,7 @@ const cheapest = await challenges.numbers.rentCheapest({ service: 'afp', country
 `INSPECTOR_URL` açıkken her istek `@sqaft/reverse-inspector`'a bir `labels` objesi
 (key→value map) taşır — UI'da facet filtrelemenin temeli. SDK her isteğe kendi
 `op`'unu (`captchas.resolve` / `emails.wait` / `numbers.wait` / `numbers.rent` /
-`numbers.release` / `numbers.list` / `numbers.{countries,services,prices,offers}`),
+`numbers.release` / `numbers.list` / `numbers.{countries,services,prices}`),
 captcha'da ve numbers'ın provider'lı çağrılarında ayrıca `provider`'ı basar.
 
 Çağıran taraf **ek label** ekleyebilir (ör. hangi hesap / mission için çözüldüğü) —
