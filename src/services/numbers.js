@@ -257,36 +257,19 @@ async function prices(options = {}) {
 	});
 }
 
-// `prices()`'ın döndürdüğü `cost`, Hero SMS'te canlı doğrulandığı üzere
-// GÜVENİLİR bir "şu an satın alınabilir taban fiyat" DEĞİL — panel tarafında
-// "son 1 saatin ortalama satış fiyatı" gibi geriye dönük bir istatistiğe
-// benziyor ve gerçek anlık tabanın epey altında kalabiliyor (örn. `cost: 0.12`
-// raporlanırken `maxPrice=0.14` ile getNumberV2 hâlâ NO_NUMBERS, gerçek taban
-// `maxPrice=0.16`'da tutuyordu — bkz. git geçmişi/plan). Sabit tek bir çarpan
-// bu farkı güvenilir şekilde kapatamıyor (piyasa oynaklığı öngörülemez), bu
-// yüzden `cost`'tan başlayıp NO_NUMBERS aldıkça katlanarak büyüyen bir tavanla
-// birkaç kez denenir (aşağıdaki rentCheapest yorumuna bkz.).
-const RENT_CHEAPEST_PRICE_MULTIPLIERS = [1.2, 2, 4, 8];
-
-function isNoNumbersError(err) {
-	return typeof err?.message === 'string' && err.message.includes('NO_NUMBERS');
-}
-
 /**
  * `prices()` + `rent()` adımlarını tek çağrıda birleştirir: bir ülke+servis
- * için retail fiyat/stok bakıp stok varsa numarayı kiralar.
+ * için önce stok var mı bakar, varsa numarayı kiralar.
  *
- * `rent()`'e MUTLAKA bir `maxPrice` geçirir — Hero SMS'te bu parametre yalnızca
- * bir üst fiyat sınırı DEĞİL, aynı zamanda reseller/marketplace stoğuna erişim
- * anahtarı: `maxPrice` hiç verilmezse Hero SMS yalnızca kendi doğrudan
- * (genelde boş) stoğundan çekmeye çalışır ve `physicalCount` sıfırsa daima
- * `NO_NUMBERS` döner — stokta marketplace üzerinden onlarca numara olsa bile
- * (canlı doğrulandı: bkz. git geçmişi/plan). Ama `prices()`'ın `cost`'u da tek
- * başına GÜVENİLİR bir tavan değil (yukarıdaki `RENT_CHEAPEST_PRICE_MULTIPLIERS`
- * yorumuna bkz.) — bu yüzden ilk deneme başarısız (`NO_NUMBERS`) olursa,
- * `cost`'un katlanarak artan katlarıyla otomatik tekrar denenir. Yalnızca
- * `NO_NUMBERS` hatasında tekrar denenir; başka bir hata (NO_BALANCE, BANNED,
- * ...) olduğu gibi çağırana fırlatılır.
+ * `rent()`'e `maxPrice` GEÇİRMEZ. Hero SMS'te doğru `maxPrice`'ı bulma işi
+ * (maxPrice hiç verilmezse Hero SMS yalnızca kendi doğrudan — genelde boş —
+ * stoğundan çekmeye çalışıp NO_NUMBERS döner; `prices()`'ın raporladığı `cost`
+ * da güvenilir bir taban değil, gerçek anlık tabanın altında kalabiliyor)
+ * artık SDK'da DEĞİL, numbers servisinde merkezi olarak yapılıyor (bkz.
+ * sqaft-challenges-numbers `providers/herosms.js` `requestNumber` — `cost`'tan
+ * başlayıp NO_NUMBERS aldıkça katlanarak büyüyen bir tavanla otomatik tekrar
+ * dener). SDK/panel/düz curl gibi her istemcinin bunu kendi başına tekrar
+ * icat etmesine gerek yok; `maxPrice` atlanınca worker devreye girer.
  *
  * @param {object} options
  * @param {string} [options.provider='herosms']
@@ -294,7 +277,7 @@ function isNoNumbersError(err) {
  * @param {number|string} options.country - herosms sayısal ülke id'si (Zorunlu)
  * @param {string} [options.operator] - operatör filtresi (rent()'e geçirilir)
  * @param {string} [options.phoneException] - hariç tutulacak numara önekleri (veya phone_exception)
- * @param {number} [options.timeout] - hem prices hem her rent denemesine uygulanır
+ * @param {number} [options.timeout] - hem prices hem rent isteğine uygulanır
  * @param {AbortSignal} [options.signal]
  * @param {Record<string, any>} [options.labels]
  * @returns {Promise<any>} rent()'in döndürdüğü ile aynı şekil (`{ success, number }`)
@@ -322,33 +305,16 @@ async function rentCheapest(options = {}) {
 		});
 	}
 
-	if (price.cost == null) {
-		throw new ChallengeRequestError('Fiyat bilgisi bulunamadı.', {
-			service: 'numbers',
-			data: price,
-		});
-	}
-
-	let lastErr;
-	for (const multiplier of RENT_CHEAPEST_PRICE_MULTIPLIERS) {
-		try {
-			return await rent({
-				provider,
-				service: options.service,
-				country: options.country,
-				maxPrice: Math.round(price.cost * multiplier * 100) / 100,
-				operator: options.operator,
-				phoneException: options.phoneException ?? options.phone_exception,
-				timeout: options.timeout,
-				signal: options.signal,
-				labels,
-			});
-		} catch (err) {
-			lastErr = err;
-			if (!isNoNumbersError(err)) throw err;
-		}
-	}
-	throw lastErr;
+	return rent({
+		provider,
+		service: options.service,
+		country: options.country,
+		operator: options.operator,
+		phoneException: options.phoneException ?? options.phone_exception,
+		timeout: options.timeout,
+		signal: options.signal,
+		labels,
+	});
 }
 
 module.exports = {
