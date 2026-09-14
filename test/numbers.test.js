@@ -127,7 +127,7 @@ test('prices: country + service query string', async () => {
 	}
 });
 
-test('rentCheapest: prices().cost ile rent() çağırır', async () => {
+test('rentCheapest: stok kontrolünden sonra maxPrice VERMEDEN rent() çağırır', async () => {
 	const seen = [];
 	const srv = await listen((req, res) => {
 		let raw = '';
@@ -156,7 +156,7 @@ test('rentCheapest: prices().cost ile rent() çağırır', async () => {
 		assert.equal(seen.length, 2);
 		assert.ok(seen[0].url.startsWith('/providers/herosms/prices'));
 		assert.equal(seen[1].url, '/providers/herosms/rent');
-		assert.deepEqual(seen[1].body, { service: 'afp', country: 6, max_price: 0.3 });
+		assert.deepEqual(seen[1].body, { service: 'afp', country: 6 });
 	} finally {
 		await srv.close();
 	}

@@ -259,7 +259,16 @@ async function prices(options = {}) {
 
 /**
  * `prices()` + `rent()` adımlarını tek çağrıda birleştirir: bir ülke+servis
- * için retail fiyat/stok bakıp stok varsa o fiyatla tek bir numara kiralar.
+ * için önce stok var mı bakar, varsa numarayı kiralar.
+ *
+ * `rent()`'e bir `maxPrice` GEÇİRMEZ. Daha önce burada `prices()`'ın
+ * döndürdüğü anlık `cost` maxPrice olarak kullanılıyordu, ama Hero SMS
+ * piyasası gerçek zamanlı dalgalanıyor (bkz. panel: aynı ülke/servis için
+ * $0.18'den $0.706'ya kadar farklı fiyat kademeleri, sürekli değişen stok) —
+ * `prices()` ile `rent()` arasındaki birkaç yüz ms'lik pencerede en ucuz
+ * kademe tükenirse, artık geçersiz olan eski `cost` ile atılan istek
+ * `NO_NUMBERS` ile reddediliyordu. `maxPrice` opsiyonel olduğu için hiç
+ * gönderilmezse Hero SMS o an müsait olan (herhangi fiyattaki) numarayı verir.
  *
  * @param {object} options
  * @param {string} [options.provider='herosms']
@@ -295,18 +304,10 @@ async function rentCheapest(options = {}) {
 		});
 	}
 
-	if (price.cost == null) {
-		throw new ChallengeRequestError('Fiyat bilgisi bulunamadı.', {
-			service: 'numbers',
-			data: price,
-		});
-	}
-
 	return rent({
 		provider,
 		service: options.service,
 		country: options.country,
-		maxPrice: price.cost,
 		operator: options.operator,
 		phoneException: options.phoneException ?? options.phone_exception,
 		timeout: options.timeout,
