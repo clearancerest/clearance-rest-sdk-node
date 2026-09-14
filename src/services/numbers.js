@@ -257,10 +257,20 @@ async function prices(options = {}) {
 	});
 }
 
-// prices()'ın döndürdüğü anlık cost ile rent() çağrısı arasında (network
-// round-trip) Hero SMS piyasası kımıldayabilir — bu payı tolere etmek için
-// cost'un üzerine bir tampon eklenir (aşağıdaki rentCheapest yorumuna bkz.).
-const REN_CHEAPEST_PRICE_BUFFER = 1.2;
+// `prices()`'ın döndürdüğü `cost`, Hero SMS'te canlı doğrulandığı üzere
+// GÜVENİLİR bir "şu an satın alınabilir taban fiyat" DEĞİL — panel tarafında
+// "son 1 saatin ortalama satış fiyatı" gibi geriye dönük bir istatistiğe
+// benziyor ve gerçek anlık tabanın epey altında kalabiliyor (örn. `cost: 0.12`
+// raporlanırken `maxPrice=0.14` ile getNumberV2 hâlâ NO_NUMBERS, gerçek taban
+// `maxPrice=0.16`'da tutuyordu — bkz. git geçmişi/plan). Sabit tek bir çarpan
+// bu farkı güvenilir şekilde kapatamıyor (piyasa oynaklığı öngörülemez), bu
+// yüzden `cost`'tan başlayıp NO_NUMBERS aldıkça katlanarak büyüyen bir tavanla
+// birkaç kez denenir (aşağıdaki rentCheapest yorumuna bkz.).
+const RENT_CHEAPEST_PRICE_MULTIPLIERS = [1.2, 2, 4, 8];
+
+function isNoNumbersError(err) {
+	return typeof err?.message === 'string' && err.message.includes('NO_NUMBERS');
+}
 
 /**
  * `prices()` + `rent()` adımlarını tek çağrıda birleştirir: bir ülke+servis
@@ -271,10 +281,12 @@ const REN_CHEAPEST_PRICE_BUFFER = 1.2;
  * anahtarı: `maxPrice` hiç verilmezse Hero SMS yalnızca kendi doğrudan
  * (genelde boş) stoğundan çekmeye çalışır ve `physicalCount` sıfırsa daima
  * `NO_NUMBERS` döner — stokta marketplace üzerinden onlarca numara olsa bile
- * (canlı doğrulandı: bkz. git geçmişi/plan). Bu yüzden `maxPrice` asla
- * atlanmaz; `prices()`'ın döndürdüğü `cost`, `prices()`→`rent()` arasındaki
- * kısa pencerede piyasa küçük bir miktar yükselirse yine de tutması için
- * `REN_CHEAPEST_PRICE_BUFFER` ile bir miktar toleranslı gönderilir.
+ * (canlı doğrulandı: bkz. git geçmişi/plan). Ama `prices()`'ın `cost`'u da tek
+ * başına GÜVENİLİR bir tavan değil (yukarıdaki `RENT_CHEAPEST_PRICE_MULTIPLIERS`
+ * yorumuna bkz.) — bu yüzden ilk deneme başarısız (`NO_NUMBERS`) olursa,
+ * `cost`'un katlanarak artan katlarıyla otomatik tekrar denenir. Yalnızca
+ * `NO_NUMBERS` hatasında tekrar denenir; başka bir hata (NO_BALANCE, BANNED,
+ * ...) olduğu gibi çağırana fırlatılır.
  *
  * @param {object} options
  * @param {string} [options.provider='herosms']
@@ -282,7 +294,7 @@ const REN_CHEAPEST_PRICE_BUFFER = 1.2;
  * @param {number|string} options.country - herosms sayısal ülke id'si (Zorunlu)
  * @param {string} [options.operator] - operatör filtresi (rent()'e geçirilir)
  * @param {string} [options.phoneException] - hariç tutulacak numara önekleri (veya phone_exception)
- * @param {number} [options.timeout] - hem prices hem rent isteğine uygulanır
+ * @param {number} [options.timeout] - hem prices hem her rent denemesine uygulanır
  * @param {AbortSignal} [options.signal]
  * @param {Record<string, any>} [options.labels]
  * @returns {Promise<any>} rent()'in döndürdüğü ile aynı şekil (`{ success, number }`)
@@ -317,17 +329,26 @@ async function rentCheapest(options = {}) {
 		});
 	}
 
-	return rent({
-		provider,
-		service: options.service,
-		country: options.country,
-		maxPrice: Math.round(price.cost * REN_CHEAPEST_PRICE_BUFFER * 100) / 100,
-		operator: options.operator,
-		phoneException: options.phoneException ?? options.phone_exception,
-		timeout: options.timeout,
-		signal: options.signal,
-		labels,
-	});
+	let lastErr;
+	for (const multiplier of RENT_CHEAPEST_PRICE_MULTIPLIERS) {
+		try {
+			return await rent({
+				provider,
+				service: options.service,
+				country: options.country,
+				maxPrice: Math.round(price.cost * multiplier * 100) / 100,
+				operator: options.operator,
+				phoneException: options.phoneException ?? options.phone_exception,
+				timeout: options.timeout,
+				signal: options.signal,
+				labels,
+			});
+		} catch (err) {
+			lastErr = err;
+			if (!isNoNumbersError(err)) throw err;
+		}
+	}
+	throw lastErr;
 }
 
 module.exports = {

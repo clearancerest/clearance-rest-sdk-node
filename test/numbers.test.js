@@ -127,7 +127,7 @@ test('prices: country + service query string', async () => {
 	}
 });
 
-test('rentCheapest: prices().cost üzerine tampon eklenmiş maxPrice ile rent() çağırır', async () => {
+test('rentCheapest: ilk denemede prices().cost üzerine tampon eklenmiş maxPrice ile rent() çağırır', async () => {
 	const seen = [];
 	const srv = await listen((req, res) => {
 		let raw = '';
@@ -179,6 +179,76 @@ test('rentCheapest: stok yoksa (count=0) rent() hiç çağrılmadan ChallengeReq
 			(e) => e.name === 'ChallengeRequestError',
 		);
 		assert.equal(rentCalled, false);
+	} finally {
+		await srv.close();
+	}
+});
+
+test('rentCheapest: ilk maxPrice NO_NUMBERS alırsa katlanarak artan tavanla tekrar dener', async () => {
+	const seen = [];
+	let rentAttempts = 0;
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => (raw += c));
+		req.on('end', () => {
+			seen.push({ method: req.method, url: req.url, body: raw ? JSON.parse(raw) : null });
+
+			if (req.url.startsWith('/providers/herosms/prices')) {
+				res.writeHead(200, { 'content-type': 'application/json' });
+				res.end(JSON.stringify({
+					success: true,
+					prices: { country: 62, service: 'afp', cost: 0.12, count: 6402, physicalCount: 0 },
+				}));
+				return;
+			}
+
+			rentAttempts += 1;
+			// gerçek Hero SMS davranışı: cost*1.2 (0.14) NO_NUMBERS, cost*2 (0.24) tutar.
+			if (rentAttempts === 1) {
+				res.writeHead(200, { 'content-type': 'application/json' });
+				res.end(JSON.stringify({ success: false, error: 'hero-sms NO_NUMBERS: Numbers Not Found. Try Later' }));
+				return;
+			}
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ success: true, number: { sid: 'xyz', provider: 'herosms', phoneNumber: '+90536' } }));
+		});
+	});
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.numbers.rentCheapest({ service: 'afp', country: 62, timeout: 5000 });
+
+		assert.equal(out.number.sid, 'xyz');
+		assert.equal(rentAttempts, 2);
+		const rentCalls = seen.filter((s) => s.url === '/providers/herosms/rent');
+		assert.deepEqual(rentCalls[0].body, { service: 'afp', country: 62, max_price: 0.14 });
+		assert.deepEqual(rentCalls[1].body, { service: 'afp', country: 62, max_price: 0.24 });
+	} finally {
+		await srv.close();
+	}
+});
+
+test('rentCheapest: NO_NUMBERS dışındaki hatada tekrar denemeden fırlatır', async () => {
+	let rentAttempts = 0;
+	const srv = await listen((req, res) => {
+		if (req.url.startsWith('/providers/herosms/prices')) {
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({
+				success: true,
+				prices: { country: 62, service: 'afp', cost: 0.12, count: 6402, physicalCount: 0 },
+			}));
+			return;
+		}
+		rentAttempts += 1;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: false, error: 'hero-sms NO_BALANCE' }));
+	});
+	try {
+		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		await assert.rejects(
+			() => sdk.numbers.rentCheapest({ service: 'afp', country: 62, timeout: 5000 }),
+			(e) => e.message.includes('NO_BALANCE'),
+		);
+		assert.equal(rentAttempts, 1);
 	} finally {
 		await srv.close();
 	}
