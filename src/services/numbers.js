@@ -257,18 +257,24 @@ async function prices(options = {}) {
 	});
 }
 
+// prices()'ın döndürdüğü anlık cost ile rent() çağrısı arasında (network
+// round-trip) Hero SMS piyasası kımıldayabilir — bu payı tolere etmek için
+// cost'un üzerine bir tampon eklenir (aşağıdaki rentCheapest yorumuna bkz.).
+const REN_CHEAPEST_PRICE_BUFFER = 1.2;
+
 /**
  * `prices()` + `rent()` adımlarını tek çağrıda birleştirir: bir ülke+servis
- * için önce stok var mı bakar, varsa numarayı kiralar.
+ * için retail fiyat/stok bakıp stok varsa numarayı kiralar.
  *
- * `rent()`'e bir `maxPrice` GEÇİRMEZ. Daha önce burada `prices()`'ın
- * döndürdüğü anlık `cost` maxPrice olarak kullanılıyordu, ama Hero SMS
- * piyasası gerçek zamanlı dalgalanıyor (bkz. panel: aynı ülke/servis için
- * $0.18'den $0.706'ya kadar farklı fiyat kademeleri, sürekli değişen stok) —
- * `prices()` ile `rent()` arasındaki birkaç yüz ms'lik pencerede en ucuz
- * kademe tükenirse, artık geçersiz olan eski `cost` ile atılan istek
- * `NO_NUMBERS` ile reddediliyordu. `maxPrice` opsiyonel olduğu için hiç
- * gönderilmezse Hero SMS o an müsait olan (herhangi fiyattaki) numarayı verir.
+ * `rent()`'e MUTLAKA bir `maxPrice` geçirir — Hero SMS'te bu parametre yalnızca
+ * bir üst fiyat sınırı DEĞİL, aynı zamanda reseller/marketplace stoğuna erişim
+ * anahtarı: `maxPrice` hiç verilmezse Hero SMS yalnızca kendi doğrudan
+ * (genelde boş) stoğundan çekmeye çalışır ve `physicalCount` sıfırsa daima
+ * `NO_NUMBERS` döner — stokta marketplace üzerinden onlarca numara olsa bile
+ * (canlı doğrulandı: bkz. git geçmişi/plan). Bu yüzden `maxPrice` asla
+ * atlanmaz; `prices()`'ın döndürdüğü `cost`, `prices()`→`rent()` arasındaki
+ * kısa pencerede piyasa küçük bir miktar yükselirse yine de tutması için
+ * `REN_CHEAPEST_PRICE_BUFFER` ile bir miktar toleranslı gönderilir.
  *
  * @param {object} options
  * @param {string} [options.provider='herosms']
@@ -304,10 +310,18 @@ async function rentCheapest(options = {}) {
 		});
 	}
 
+	if (price.cost == null) {
+		throw new ChallengeRequestError('Fiyat bilgisi bulunamadı.', {
+			service: 'numbers',
+			data: price,
+		});
+	}
+
 	return rent({
 		provider,
 		service: options.service,
 		country: options.country,
+		maxPrice: Math.round(price.cost * REN_CHEAPEST_PRICE_BUFFER * 100) / 100,
 		operator: options.operator,
 		phoneException: options.phoneException ?? options.phone_exception,
 		timeout: options.timeout,
