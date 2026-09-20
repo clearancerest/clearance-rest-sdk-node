@@ -99,7 +99,8 @@ async function sendRequest(url, options = {}) {
 	if (projectKey) reqHeaders['X-Project-Key'] = projectKey;
 
 	// İstemci-tarafı kesin deadline: sunucunun beklemesi + ağ/kapanma payı.
-	const { signal, cleanup } = combinedSignal(callerSignal, serverTimeoutMs + GRACE_MS);
+	const clientDeadlineMs = serverTimeoutMs + GRACE_MS;
+	const { signal, cleanup } = combinedSignal(callerSignal, clientDeadlineMs);
 	const startedAt = Date.now();
 
 	try {
@@ -109,6 +110,13 @@ async function sendRequest(url, options = {}) {
 			headers: reqHeaders,
 			body: body ? JSON.stringify(body) : undefined,
 			signal,
+			// `signal` tek başına yetmiyor: motor bunu impit'e olduğu gibi iletiyor
+			// (bkz. reverse-client run_request.js) ama impit'in KENDİ `timeout`'u
+			// verilmezse varsayılanını (30s) kullanıyor ve bizim daha uzun deadline'ımızdan
+			// ÖNCE düşüyor — sunucuya X-Service-Timeout: 120000 gönderip client'ın 30s'de
+			// TimeoutError atması hep bu yüzdendi. `signal` ile aynı deadline'ı burada da
+			// açıkça veriyoruz.
+			timeout: clientDeadlineMs,
 			parse: 'auto',
 			labels: { service, ...labels },
 			rules: rules ?? [ [ () => true, 'ok' ] ],
