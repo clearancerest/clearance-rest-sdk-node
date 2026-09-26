@@ -1,5 +1,5 @@
-// X-Project-Key — üç challenges servisinin ortak proje anahtarı. Set edilmemişse
-// header hiç eklenmez (Worker tarafında CHALLENGES_REQUIRE_AUTH=0 ile geçici olarak
-// gevşetilebilir; normalde zorunlu). visa-slots tarafında .env / .env.production'da
-// tanımlı — bkz. visa-slots-{functions,runner,scheduler,vfs}.
-module.exports = () => process.env.CHALLENGES_PROJECT_KEY || null;
+// X-Project-Key — üç clearance.rest servisinin ortak proje anahtarı. Set
+// edilmemişse header hiç eklenmez (Worker tarafında CLEARANCE_REST_REQUIRE_AUTH=0
+// ile geçici olarak gevşetilebilir; normalde zorunlu). Tüketici tarafında
+// .env / .env.production'da tanımlı — bkz. o projenin ilgili servisleri.
+module.exports = () => process.env.CLEARANCE_REST_PROJECT_KEY || null;

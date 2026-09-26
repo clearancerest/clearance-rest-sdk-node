@@ -266,7 +266,7 @@ async function prices(options = {}) {
  * stoğundan çekmeye çalışıp NO_NUMBERS döner; `prices()`'ın raporladığı `cost`
  * da güvenilir bir taban değil, gerçek anlık tabanın altında kalabiliyor)
  * artık SDK'da DEĞİL, numbers servisinde merkezi olarak yapılıyor (bkz.
- * sqaft-challenges-numbers `providers/herosms.js` `requestNumber` — `cost`'tan
+ * clearance-rest-numbers `providers/herosms.js` `requestNumber` — `cost`'tan
  * başlayıp NO_NUMBERS aldıkça katlanarak büyüyen bir tavanla otomatik tekrar
  * dener). SDK/panel/düz curl gibi her istemcinin bunu kendi başına tekrar
  * icat etmesine gerek yok; `maxPrice` atlanınca worker devreye girer.

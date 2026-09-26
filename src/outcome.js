@@ -17,7 +17,7 @@ try {
 }
 
 // Motor dışında sınıflandırırken korelasyon damgasını hataya elle taşır (motor içinde
-// çalışınca bunu motor yapıyor). `data.jobId` fallback'i challenges'a özgü nicelik.
+// çalışınca bunu motor yapıyor). `data.jobId` fallback'i clearance-rest'e özgü nicelik.
 function stampRequestId(error, data) {
 	if (!error || typeof error !== 'object' || error.request_id !== undefined) return error;
 	const rid = (read_request_id && read_request_id(data)) || (data && data.jobId) || null;

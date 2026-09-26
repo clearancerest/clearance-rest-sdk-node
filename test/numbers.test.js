@@ -5,7 +5,7 @@ const http = require('node:http');
 // SDK CommonJS — env'i require'dan ÖNCE ayarlayabilmek için modül cache'ini temizler.
 function freshSdk(env = {}) {
 	for (const k of Object.keys(require.cache)) {
-		if (k.includes('/sqaft-challenges-sdk/src/')) delete require.cache[k];
+		if (k.includes('/clearance-rest-sdk/src/')) delete require.cache[k];
 	}
 	for (const [k, v] of Object.entries(env)) {
 		if (v === '' || v === undefined) delete process.env[k];
@@ -51,7 +51,7 @@ test('rent: POST /providers/herosms/rent, body snake_case + X-Project-Key', asyn
 		});
 	});
 	try {
-		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, CHALLENGES_PROJECT_KEY: 'k', INSPECTOR_URL: '' });
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, CLEARANCE_REST_PROJECT_KEY: 'k', INSPECTOR_URL: '' });
 		const out = await sdk.numbers.rent({ service: 'afp', country: 6, maxPrice: 0.3, timeout: 5000 });
 		assert.equal(out.number.sid, 'abc');
 		assert.equal(seen.method, 'POST');
@@ -81,7 +81,7 @@ test('release: POST /numbers/release { sid }', async () => {
 		});
 	});
 	try {
-		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
 		const out = await sdk.numbers.release({ sid: 'uuid-1', timeout: 5000 });
 		assert.equal(out.success, true);
 		assert.equal(seen.url, '/numbers/release');
@@ -99,7 +99,7 @@ test('list: GET /numbers/list?sync=true', async () => {
 		res.end(JSON.stringify({ success: true, numbers: [{ sid: 'a', provider: 'herosms' }] }));
 	});
 	try {
-		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
 		const out = await sdk.numbers.list({ sync: true, timeout: 5000 });
 		assert.equal(out.numbers[0].provider, 'herosms');
 		assert.equal(seen, '/numbers/list?sync=true');
@@ -116,7 +116,7 @@ test('prices: country + service query string', async () => {
 		res.end(JSON.stringify({ success: true, prices: { cost: 0.2, count: 10 } }));
 	});
 	try {
-		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
 		const out = await sdk.numbers.prices({ country: 6, service: 'afp', timeout: 5000 });
 		assert.equal(out.prices.count, 10);
 		assert.ok(seen.startsWith('/providers/herosms/prices?'));
@@ -149,7 +149,7 @@ test('rentCheapest: stok kontrolünden sonra maxPrice VERMEDEN rent() çağırı
 		});
 	});
 	try {
-		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
 		const out = await sdk.numbers.rentCheapest({ service: 'afp', country: 6, timeout: 5000 });
 
 		assert.equal(out.number.sid, 'abc');
@@ -173,7 +173,7 @@ test('rentCheapest: stok yoksa (count=0) rent() hiç çağrılmadan ChallengeReq
 		}));
 	});
 	try {
-		const sdk = freshSdk({ CHALLENGES_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
 		await assert.rejects(
 			() => sdk.numbers.rentCheapest({ service: 'afp', country: 6, timeout: 5000 }),
 			(e) => e.name === 'ChallengeRequestError',

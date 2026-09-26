@@ -1,14 +1,13 @@
 {
-  "name": "@sqaft/challenges-sdk",
-  "version": "2.1.0",
-  "description": "SDK for sqaft challenges services (Captchas, Emails, Numbers)",
+  "name": "@clearance-rest/sdk",
+  "version": "3.0.0",
+  "description": "SDK for clearance.rest services (Captchas, Emails, Numbers)",
   "main": "src/index.js",
   "scripts": {
     "test": "node --test"
   },
   "keywords": [
-    "sqaft",
-    "challenges",
+    "clearance-rest",
     "captcha",
     "email",
     "sms",

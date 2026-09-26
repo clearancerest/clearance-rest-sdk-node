@@ -1,6 +1,6 @@
-# @sqaft/challenges-sdk
+# @clearance-rest/sdk
 
-Sqaft Challenges mikroservisleri (`captchas`, `emails`, `numbers`) için hafif, sade JavaScript SDK'sı.
+clearance.rest mikroservisleri (`captchas`, `emails`, `numbers`) için hafif, sade JavaScript SDK'sı.
 
 Öncelikli olarak **resolve** ve **wait** operasyonlarına odaklanır; `numbers` ayrıca
 geçici numara kiralama (`rent`/`release`/`list` + referans veri) sağlar.
@@ -20,12 +20,12 @@ kullanır; `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış
   süresiz asılı kalmaz — `ChallengeTimeoutError` fırlatılır, otomatik retry yapılmaz.
 - **İptal**: her metod opsiyonel bir `signal` (AbortSignal) alır.
 - **Gözlemlenebilirlik**: `INSPECTOR_URL` set edilirse motor her isteği
-  `@sqaft/reverse-inspector`'a `service: sqaft-challenges-sdk` + `op` facet'iyle bildirir
+  `@sqaft/reverse-inspector`'a `service: clearance-rest-sdk` + `op` facet'iyle bildirir
   (istek/yanıt gövdeleri maskesiz, kırpılmadan iletilir). Başarısız sonuçlar tek
   `settled(error)` + `phase: 'domain'` event'i olarak görünür. Çağıran ek facet
   label'ı ekleyebilir (`options.labels` veya `with_labels(...)` — bkz. "Labels").
-- **Env override**: `CHALLENGES_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile yerel Worker'a yönlendirme.
-- **Auth**: `CHALLENGES_PROJECT_KEY` set edilirse `X-Project-Key` header'ı eklenir.
+- **Env override**: `CLEARANCE_REST_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile yerel Worker'a yönlendirme.
+- **Auth**: `CLEARANCE_REST_PROJECT_KEY` set edilirse `X-Project-Key` header'ı eklenir.
 - **Esnek Parametreler**: Hem `camelCase` hem de `snake_case` alan adlarını destekler.
 
 ---
@@ -33,7 +33,7 @@ kullanır; `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış
 ## Kurulum
 
 ```bash
-npm install @sqaft/challenges-sdk
+npm install @clearance-rest/sdk
 ```
 
 ---
@@ -41,7 +41,7 @@ npm install @sqaft/challenges-sdk
 ## Kullanım
 
 ```javascript
-const challenges = require('@sqaft/challenges-sdk');
+const clearanceRest = require('@clearance-rest/sdk');
 ```
 
 ### Captchas: `resolve`
@@ -49,7 +49,7 @@ const challenges = require('@sqaft/challenges-sdk');
 Captcha task'ı gönderir ve sağlayıcı çözümü döndürene kadar bekler (`POST /resolve`).
 
 ```javascript
-const solution = await challenges.captchas.resolve({
+const solution = await clearanceRest.captchas.resolve({
   provider: 'capsolver',
   task: {
     type: 'ImageToTextTask',
@@ -71,7 +71,7 @@ yoksa `ChallengeNoResultError`. Dönerse `solution.value` her zaman doludur.
 Eşleşen bir e-posta gelene kadar bekler (`GET /get-email`).
 
 ```javascript
-const email = await challenges.emails.wait({
+const email = await clearanceRest.emails.wait({
   emailAccount: 'kullanici@domain.com',
   matchRegex: 'Doğrulama',
   codeRegex: '\\d{6}',
@@ -92,7 +92,7 @@ Sadece e-posta gövdesi lazımsa ve kod opsiyonelse `requireCode: false` geç.
 Belirli bir telefon numarasına SMS gelene kadar bekler (`GET /sms/wait`).
 
 ```javascript
-const sms = await challenges.numbers.wait({
+const sms = await clearanceRest.numbers.wait({
   number: '+905321112233',
   timestamp: Date.now(),
   sender: '+15559998888', // Opsiyonel
@@ -111,7 +111,7 @@ Geçici numara kiralama (Hero SMS) ve serbest bırakma. `rent` varsayılan olara
 
 ```javascript
 // Hero SMS'ten VFS Global (afp) için Endonezya (6) numarası kirala
-const { number } = await challenges.numbers.rent({
+const { number } = await clearanceRest.numbers.rent({
   service: 'afp',
   country: 6,
   maxPrice: 0.3,     // Opsiyonel
@@ -121,13 +121,13 @@ const { number } = await challenges.numbers.rent({
 console.log(number.phoneNumber, number.expiresAt);
 
 // SMS'i bekle (yukarıdaki wait ile aynı)
-const sms = await challenges.numbers.wait({ number: number.phoneNumber, codeRegex: '\\d{4,6}', timeout: 120000 });
+const sms = await clearanceRest.numbers.wait({ number: number.phoneNumber, codeRegex: '\\d{4,6}', timeout: 120000 });
 
 // İş bitince serbest bırak (SMS geldiyse tamamlanır, gelmediyse iptal + iade)
-await challenges.numbers.release({ sid: number.sid });
+await clearanceRest.numbers.release({ sid: number.sid });
 
 // Projenin tüm numaraları (her satırda `provider` alanı)
-const { numbers } = await challenges.numbers.list({ sync: true });
+const { numbers } = await clearanceRest.numbers.list({ sync: true });
 ```
 
 `quantity > 1` verilirse yanıt her zaman `{ numbers: [{ success, number|error }] }` dizisidir.
@@ -135,14 +135,14 @@ const { numbers } = await challenges.numbers.list({ sync: true });
 ### Numbers: referans veri — `countries` / `services` / `prices`
 
 ```javascript
-const { countries } = await challenges.numbers.countries();            // provider: 'herosms'
-const { services }  = await challenges.numbers.services({ country: 6 });
-const { prices }    = await challenges.numbers.prices({ country: 6, service: 'afp' });
+const { countries } = await clearanceRest.numbers.countries();            // provider: 'herosms'
+const { services }  = await clearanceRest.numbers.services({ country: 6 });
+const { prices }    = await clearanceRest.numbers.prices({ country: 6, service: 'afp' });
 // prices: { country, service, cost, count, physicalCount } — numara DEĞİL, retail fiyat/stok
 
 // prices() + rent() adımlarını tek çağrıda birleştirir: retail fiyatla tek bir
 // numara kiralar.
-const cheapest = await challenges.numbers.rentCheapest({ service: 'afp', country: 6 });
+const cheapest = await clearanceRest.numbers.rentCheapest({ service: 'afp', country: 6 });
 // cheapest: rent()'le aynı şekil -> { success, number }. Stokta numara yoksa
 // (prices().count === 0) rent() hiç çağrılmadan ChallengeRequestError fırlatır.
 ```
@@ -164,7 +164,7 @@ girer. İki yol var:
 **1. Çağrı bazlı — `options.labels`:**
 
 ```javascript
-await challenges.captchas.resolve({
+await clearanceRest.captchas.resolve({
   provider: 'capsolver',
   task: { /* ... */ },
   labels: { account_id: 'acc_123', mission_code: 'deu' },
@@ -175,7 +175,7 @@ await challenges.captchas.resolve({
 çağrılarına uygulanır, iç içe kullanılabilir):
 
 ```javascript
-const { with_labels, captchas, emails } = require('@sqaft/challenges-sdk');
+const { with_labels, captchas, emails } = require('@clearance-rest/sdk');
 
 await with_labels({ account_id: 'acc_123', mission_code: 'deu' }, async () => {
   await captchas.resolve({ task: { /* ... */ } });
@@ -184,7 +184,7 @@ await with_labels({ account_id: 'acc_123', mission_code: 'deu' }, async () => {
 ```
 
 `with_labels` `@sqaft/reverse-client`'tan olduğu gibi geçirilir; aynı bağlam motorun
-diğer client'larıyla (ör. `visa-slots-vfs`'in kendi istekleri) da paylaşıldığı için
+diğer client'larıyla (ör. tüketici tarafının kendi istekleri) da paylaşıldığı için
 üst katmanda bir kez sarmalamak yeter.
 
 **Öncelik** (sonraki, öncekini ezer): `with_labels(...)` bağlamı → `options.labels` →
@@ -213,7 +213,7 @@ monitoring açıksa — `.request_id` taşır.
 const {
   emails,
   ChallengeError, ChallengeTimeoutError, ChallengeNoResultError,
-} = require('@sqaft/challenges-sdk');
+} = require('@clearance-rest/sdk');
 
 try {
   const email = await emails.wait({ emailAccount: 'test@example.com', codeRegex: '\\d{6}', timeout: 5000 });
@@ -234,7 +234,7 @@ edilir. Bir yanıtı deklaratif kurallarla sınıflandırır: ilk eşleşen kura
 etiket eşleşirse gövde (`data`) döner. Hiçbiri eşleşmezse `ChallengeError`.
 
 ```javascript
-const { resolveOutcome, ChallengeProviderError } = require('@sqaft/challenges-sdk');
+const { resolveOutcome, ChallengeProviderError } = require('@clearance-rest/sdk');
 
 const body = resolveOutcome(response, [
   [ r => r.status === 'BLOCKED', ChallengeProviderError ],

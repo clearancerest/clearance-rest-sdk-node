@@ -81,7 +81,7 @@ async function sendRequest(url, options = {}) {
 		body,
 		timeout,
 		signal: callerSignal,
-		service = 'challenges',
+		service = 'clearance-rest',
 		labels = {},
 		rules,
 		meta,

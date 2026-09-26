@@ -30,7 +30,7 @@ function getClient() {
 			? {
 				server_url,
 				server_key: process.env.INSPECTOR_KEY,
-				service: 'sqaft-challenges-sdk',
+				service: 'clearance-rest-sdk',
 				labels: { env: process.env.NODE_ENV || 'dev' },
 			}
 			: undefined,

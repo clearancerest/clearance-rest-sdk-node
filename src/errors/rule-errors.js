@@ -1,7 +1,7 @@
 // Motor içi `resolve_outcome` kuralları eşleşen sonucu `new Result(body, meta)` diye
 // çağırır (bkz. @sqaft/reverse-client "Rule kontratı"). Mevcut hata sınıflarının imzası
 // `(message, options)` olduğu için, mesajı/alanları GÖVDEDEN türeten ince alt sınıflar
-// gerekiyor (visa-slots-vfs/src/errors/appointments/*.js ile aynı desen).
+// gerekiyor (tüketici tarafındaki benzer hata sınıflarıyla aynı desen).
 //
 // Bu sınıflar DIŞARI EXPORT EDİLMEZ: `instanceof ChallengeTimeoutError` vb. üst sınıflar
 // üzerinden zaten çalışır, `.name` üst sınıfın constructor'ından gelir. Çağıran taraf
