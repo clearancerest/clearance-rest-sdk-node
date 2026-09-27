@@ -35,8 +35,10 @@ final class Client
 	 * @param int $timeout `X-Service-Timeout` olarak gönderilen varsayılan üst sınır (ms).
 	 *   Her çağrı kendi `timeout`'unu geçerek bunu ezebilir.
 	 * @param int $graceMs istemci-tarafı deadline'ın sunucu timeout'una eklediği pay (ms).
-	 * @param ClientInterface|null $httpClient enjekte edilebilir Guzzle client'ı — Laravel
-	 *   içinde `Http::buildClient()` ile `Http::fake()` uyumu için kullanılabilir.
+	 * @param ClientInterface|null $httpClient enjekte edilebilir Guzzle client'ı — testlerde
+	 *   gerçek ağ isteği atmadan sahte yanıt döndürmek için `GuzzleHttp\Handler\MockHandler`
+	 *   tabanlı bir client verilebilir (Laravel'in `Http::fake()`'i bunu YAKALAMAZ, çünkü o
+	 *   yalnızca `Http::get()/post()` gibi kendi metotlarından geçen istekleri görür).
 	 */
 	public function __construct(
 		?string $projectKey = null,

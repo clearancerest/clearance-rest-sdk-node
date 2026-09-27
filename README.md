@@ -374,7 +374,11 @@ composer require clearance-rest/sdk:^3.1
   (`timeout + graceMs`). Sunucu ölse ya da ağ sessizce düşse bile istek asla süresiz
   asılı kalmaz — `ChallengeTimeoutException` fırlatılır, otomatik retry yapılmaz.
 - **Enjekte edilebilir HTTP client**: `Client`'a herhangi bir `GuzzleHttp\ClientInterface`
-  verilebilir — Laravel'de `Http::buildClient()` ile `Http::fake()` uyumu için kullanışlı.
+  verilebilir. Testlerde gerçek ağ isteği atmadan sahte yanıt döndürmek için Guzzle'ın
+  kendi `MockHandler`'ını enjekte et (bkz. aşağıdaki "Testler" bölümü) — Laravel'in
+  `Http::fake()`'i yalnızca `Http::get()/post()` gibi kendi metotlarından geçen istekleri
+  yakalar, `Client`'a enjekte edilen ham bir Guzzle client'ı (ör. `Http::buildClient()`
+  ile üretilse bile) YAKALAMAZ.
 - **Env override**: parametre verilmezse `CLEARANCE_REST_PROJECT_KEY` ve
   `CLEARANCE_REST_{URL,CAPTCHAS_URL,EMAILS_URL,NUMBERS_URL}` ortam değişkenlerine düşer
   (Node SDK'sıyla aynı isimler).
@@ -503,6 +507,35 @@ composer test    # vendor/bin/phpunit
 
 `php/tests` gerçek ağ isteği atmaz — Guzzle `MockHandler` ile `Client`'a enjekte
 edilen sahte bir HTTP client kullanır.
+
+Bu SDK'yı kullanan bir uygulamanın (ör. Laravel) kendi testlerinde de aynı desen
+izlenmeli — `Http::fake()` DEĞİL, çünkü o yalnızca Laravel'in kendi `Http::get()/
+post()` çağrılarını yakalar, `Client`'a enjekte edilen ham Guzzle client'ını görmez:
+
+```php
+use ClearanceRest\Client;
+use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
+
+$mock = new MockHandler([
+    new Response(200, [], json_encode(['success' => true, 'prices' => [/* ... */]])),
+    new Response(200, [], json_encode(['success' => true, 'number' => [/* ... */]])),
+]);
+
+$client = new Client(
+    projectKey: 'test-key',
+    httpClient: new GuzzleClient(['handler' => HandlerStack::create($mock)]),
+);
+
+// Laravel'de: `$this->app->instance(Client::class, $client);` ile container'a bağla,
+// AppServiceProvider'daki gerçek `bind` çözümlemesini test sırasında ezer.
+```
+
+`MockHandler` istekleri sıraya konuldukları KATI sırayla tüketir (URL eşleştirmesi
+yapmaz) — bir test senaryosunun hangi sırayla hangi uç noktalara gideceğini bilmek
+gerekir.
 
 ---
 
