@@ -69,7 +69,7 @@ test('rent: herosms zorunlu parametreler istemci tarafında kontrol edilir', asy
 	await assert.rejects(() => sdk.numbers.rent({ service: 'afp' }), (e) => e.name === 'ChallengeRequestError');
 });
 
-test('release: POST /numbers/release { sid }', async () => {
+test('release: POST /release { sid }', async () => {
 	let seen;
 	const srv = await listen((req, res) => {
 		let raw = '';
@@ -84,14 +84,14 @@ test('release: POST /numbers/release { sid }', async () => {
 		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
 		const out = await sdk.numbers.release({ sid: 'uuid-1', timeout: 5000 });
 		assert.equal(out.success, true);
-		assert.equal(seen.url, '/numbers/release');
+		assert.equal(seen.url, '/release');
 		assert.deepEqual(seen.body, { sid: 'uuid-1' });
 	} finally {
 		await srv.close();
 	}
 });
 
-test('list: GET /numbers/list?sync=true', async () => {
+test('list: GET /list?sync=true', async () => {
 	let seen;
 	const srv = await listen((req, res) => {
 		seen = req.url;
@@ -102,7 +102,7 @@ test('list: GET /numbers/list?sync=true', async () => {
 		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
 		const out = await sdk.numbers.list({ sync: true, timeout: 5000 });
 		assert.equal(out.numbers[0].provider, 'herosms');
-		assert.equal(seen, '/numbers/list?sync=true');
+		assert.equal(seen, '/list?sync=true');
 	} finally {
 		await srv.close();
 	}

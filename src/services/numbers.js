@@ -142,7 +142,7 @@ async function rent(options = {}) {
 }
 
 /**
- * Bir numarayı serbest bırakır (`POST /numbers/release`). Provider satırdan
+ * Bir numarayı serbest bırakır (`POST /release`). Provider satırdan
  * otomatik belirlenir — herosms'te SMS geldiyse aktivasyon tamamlanır,
  * gelmediyse iptal edilip bakiye iade edilir.
  *
@@ -157,7 +157,7 @@ async function release(options = {}) {
 	if (!options.sid) {
 		throw new ChallengeRequestError('sid parametresi zorunludur.', { service: 'numbers' });
 	}
-	return sendRequest(buildUrl(config.numbersUrl, '/numbers/release'), {
+	return sendRequest(buildUrl(config.numbersUrl, '/release'), {
 		method: 'POST',
 		body: { sid: options.sid },
 		timeout: options.timeout,
@@ -168,7 +168,7 @@ async function release(options = {}) {
 }
 
 /**
- * Projeye ait tüm numaraları listeler (`GET /numbers/list`). Her satırda
+ * Projeye ait tüm numaraları listeler (`GET /list`). Her satırda
  * `provider` alanı vardır (`twilio` / `mobile` / `herosms`).
  *
  * @param {object} [options]
@@ -181,7 +181,7 @@ async function release(options = {}) {
 async function list(options = {}) {
 	const params = {};
 	if (options.sync) params.sync = 'true';
-	return sendRequest(buildUrl(config.numbersUrl, '/numbers/list', params), {
+	return sendRequest(buildUrl(config.numbersUrl, '/list', params), {
 		method: 'GET',
 		timeout: options.timeout,
 		signal: options.signal,
