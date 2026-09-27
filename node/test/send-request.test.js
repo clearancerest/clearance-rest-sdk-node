@@ -5,7 +5,7 @@ const http = require('node:http');
 // SDK CommonJS — env'i require'dan ÖNCE ayarlayabilmek için modül cache'ini temizler.
 function freshSdk(env = {}) {
 	for (const k of Object.keys(require.cache)) {
-		if (k.includes('/clearance-rest-sdk/src/')) delete require.cache[k];
+		if (k.includes('/clearance-rest-sdk/node/src/')) delete require.cache[k];
 	}
 	for (const [k, v] of Object.entries(env)) {
 		if (v === '' || v === undefined) delete process.env[k];

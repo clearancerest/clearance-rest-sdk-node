@@ -1,18 +1,67 @@
-# @clearance-rest/sdk
+# clearance-rest/sdk
 
-clearance.rest mikroservisleri (`captchas`, `emails`, `numbers`) için hafif, sade JavaScript SDK'sı.
+clearance.rest mikroservisleri (`captchas`, `emails`, `numbers`) için resmi SDK'lar.
+Bu repo iki bağımsız paket barındırır — aynı REST yüzeyini sarmalarlar, birbirine
+bağımlı değildirler:
 
-Öncelikli olarak **resolve** ve **wait** operasyonlarına odaklanır; `numbers` ayrıca
-geçici numara kiralama (`rent`/`release`/`list` + referans veri) sağlar.
-
-Tüm HTTP trafiği `@sqaft/reverse-client`'ın motorundan geçer: bağlantı havuzu, gövde
-parse, deklaratif yanıt sınıflandırması (`rules`) ve — `INSPECTOR_URL` set edilmişse —
-`@sqaft/reverse-inspector` monitoring'i buradan gelir. Motor `impit` (native binary)
-kullanır; `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış aynıdır.
+- **Node.js** — `node/`, npm paketi `@clearance-rest/sdk`
+- **PHP** — `php/`, Composer paketi `clearance-rest/sdk`
 
 ---
 
-## Özellikler
+## Ortak kavramlar
+
+Her iki SDK da aynı üç servisi, aynı auth ve timeout sözleşmesiyle sarar.
+
+- **Servisler**: `captchas.resolve` (2captcha/capsolver/nonecap üzerinden captcha
+  çözümü), `emails.wait` + hesap/OAuth yönetimi, `numbers.wait` + geçici/kalıcı
+  numara kiralama (Twilio, Hero SMS, mobile).
+- **Base URL**: varsayılan `https://api.clearance.rest/{captchas,emails,numbers}`;
+  `CLEARANCE_REST_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile (yerel bir Worker'a
+  yönlendirmek için) ezilebilir.
+- **Auth**: `CLEARANCE_REST_PROJECT_KEY` set edilirse her istekte `X-Project-Key`
+  header'ı olarak gönderilir; set edilmemişse header hiç eklenmez (servis 400 döner).
+- **Timeout**: her istek `X-Service-Timeout` (ms) header'ı taşır — servis bu süreyi
+  aşarsa `{ error: 'timeout' }` (captchas) / `{ success: false, error: 'timeout' }`
+  (emails/numbers) ile HTTP 200 döner, SDK bunu bir `ChallengeTimeoutError`/
+  `ChallengeTimeoutException`'a çevirir. İstemci tarafında da bağımsız bir üst sınır
+  vardır (`timeout` + bir pay) — servis ölse ya da ağ sessizce düşse bile istek asla
+  süresiz asılı kalmaz. **Otomatik retry yoktur.**
+- **Hata hiyerarşisi** — her başarısız sonuç tipli bir hata fırlatır, belirsiz bir
+  dönüş değeri (`null`, boş kod) asla vermez:
+
+  | Sınıf | Ne zaman | Ek alanlar |
+  |---|---|---|
+  | Timeout | Sunucu ya da istemci deadline'ı doldu, beklenen şey hiç gelmedi | `waitedMs`, `jobId` |
+  | Provider | Harici sağlayıcı (2captcha/capsolver/nonecap) hata döndürdü / çözemedi | `provider`, `providerCode` |
+  | NoResult | İstek başarılı ama beklenen değer yok (kod çıkmadı / token yok) | — |
+  | Request | Ağ, HTTP 4xx/5xx, geçersiz parametre, çağıran iptali | `status` |
+
+  Hepsi ortak bir taban sınıftan türer (Node: `ChallengeError`, PHP:
+  `ChallengeException`) ve `service` (`captchas`/`emails`/`numbers`), `data` (ham
+  yanıt gövdesi) taşır.
+- **Esnek parametreler** (yalnızca Node): hem `camelCase` hem `snake_case` alan
+  adlarını kabul eder. PHP tarafı named argument kullandığı için tek bir isimlendirme
+  (camelCase) yeterlidir.
+
+Her iki SDK da REST yüzeyinin aynı alt kümesini sarar: `captchas.resolve`;
+`emails.wait/oauthStart/oauthResult/accounts/disconnect`; `numbers.wait/rent/
+rentCheapest/release/list/countries/services/prices/availables/operators/resend/
+claimToken/claimSocketUrl/downloadApkUrl`. Webhook/callback uçları (Twilio/Hero SMS/
+Gmail-Outlook push, mobile verify/me/*) istemciden çağrılmadığı için SDK'larda yer
+almaz.
+
+---
+
+## Node.js SDK
+
+### Kurulum
+
+```bash
+npm install @clearance-rest/sdk
+```
+
+### Özellikler
 
 - **Doğrudan Kullanım**: Sınıf başlatmaya (`new`) gerek kalmadan doğrudan servis metotlarına erişim.
 - **Kesin deadline**: `X-Service-Timeout` header'ı (sunucu tarafı) + zorunlu istemci-tarafı
@@ -24,27 +73,19 @@ kullanır; `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış
   (istek/yanıt gövdeleri maskesiz, kırpılmadan iletilir). Başarısız sonuçlar tek
   `settled(error)` + `phase: 'domain'` event'i olarak görünür. Çağıran ek facet
   label'ı ekleyebilir (`options.labels` veya `with_labels(...)` — bkz. "Labels").
-- **Env override**: `CLEARANCE_REST_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile yerel Worker'a yönlendirme.
-- **Auth**: `CLEARANCE_REST_PROJECT_KEY` set edilirse `X-Project-Key` header'ı eklenir.
-- **Esnek Parametreler**: Hem `camelCase` hem de `snake_case` alan adlarını destekler.
 
----
+Tüm HTTP trafiği `@sqaft/reverse-client`'ın motorundan geçer: bağlantı havuzu, gövde
+parse, deklaratif yanıt sınıflandırması (`rules`) ve — `INSPECTOR_URL` set edilmişse —
+`@sqaft/reverse-inspector` monitoring'i buradan gelir. Motor `impit` (native binary)
+kullanır; `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış aynıdır.
 
-## Kurulum
-
-```bash
-npm install @clearance-rest/sdk
-```
-
----
-
-## Kullanım
+### Kullanım
 
 ```javascript
 const clearanceRest = require('@clearance-rest/sdk');
 ```
 
-### Captchas: `resolve`
+#### Captchas: `resolve`
 
 Captcha task'ı gönderir ve sağlayıcı çözümü döndürene kadar bekler (`POST /resolve`).
 
@@ -66,7 +107,7 @@ Başarısız her sonuçta tipli bir hata **fırlatır** (aşağıya bkz.): süre
 `ChallengeTimeoutError`, sağlayıcı çözemezse `ChallengeProviderError`, yanıtta token
 yoksa `ChallengeNoResultError`. Dönerse `solution.value` her zaman doludur.
 
-### Emails: `wait`
+#### Emails: `wait`
 
 Eşleşen bir e-posta gelene kadar bekler (`GET /get-email`).
 
@@ -87,7 +128,27 @@ console.log(email.text);
 fırlatılır — sessizce `{ code: null }` DÖNMEZ. Sadece e-posta gövdesi lazımsa ve kod
 opsiyonelse `requireCode: false` geç.
 
-### Numbers / SMS: `wait`
+#### Emails: hesap / OAuth yönetimi
+
+```javascript
+// Gmail/Outlook bağlama akışını başlat — dönen URL'e kullanıcı yönlendirilir
+const { authorize_url } = await clearanceRest.emails.oauthStart({
+  provider: 'gmail',
+  returnUrl: 'https://panel.example/callback',
+  clientState: 'opak-durum-degeri',
+});
+
+// Callback sonrası tek kullanımlık token'ı teyit et
+const result = await clearanceRest.emails.oauthResult({ provider: 'gmail', token });
+
+// Bu projeye bağlı hesapları listele
+const { accounts } = await clearanceRest.emails.accounts({ provider: 'gmail' });
+
+// Bir hesabın bağlantısını kes (zaten bağlı değilse servis 404 döner)
+await clearanceRest.emails.disconnect({ provider: 'gmail', email: 'a@b.com' });
+```
+
+#### Numbers / SMS: `wait`
 
 Belirli bir telefon numarasına SMS gelene kadar bekler (`GET /sms/wait`).
 
@@ -104,7 +165,7 @@ console.log(sms.code); // "123456"
 console.log(sms.body); // "Kodunuz 123456"
 ```
 
-### Numbers: `rent` / `release` / `list`
+#### Numbers: `rent` / `release` / `list`
 
 Geçici numara kiralama (Hero SMS) ve serbest bırakma. `rent` varsayılan olarak
 `provider: 'herosms'` kullanır.
@@ -132,12 +193,16 @@ const { numbers } = await clearanceRest.numbers.list({ sync: true });
 
 `quantity > 1` verilirse yanıt her zaman `{ numbers: [{ success, number|error }] }` dizisidir.
 
-### Numbers: referans veri — `countries` / `services` / `prices`
+Twilio için: `rent({ provider: 'twilio', phoneNumbers: ['+14155550100'] })`, kiralanabilir
+numaraları görmek için `availables({ country: 'US', sms: true })`.
+
+#### Numbers: referans veri — `countries` / `services` / `prices` / `operators`
 
 ```javascript
 const { countries } = await clearanceRest.numbers.countries();            // provider: 'herosms'
 const { services }  = await clearanceRest.numbers.services({ country: 6 });
 const { prices }    = await clearanceRest.numbers.prices({ country: 6, service: 'afp' });
+const { operators } = await clearanceRest.numbers.operators({ country: 6 });
 // prices: { country, service, cost, count, physicalCount } — numara DEĞİL, retail fiyat/stok
 
 // prices() + rent() adımlarını tek çağrıda birleştirir: retail fiyatla tek bir
@@ -147,9 +212,23 @@ const cheapest = await clearanceRest.numbers.rentCheapest({ service: 'afp', coun
 // (prices().count === 0) rent() hiç çağrılmadan ChallengeRequestError fırlatır.
 ```
 
+#### Numbers: Hero SMS'i tekrar tetikleme, mobile eşleştirme
+
+```javascript
+await clearanceRest.numbers.resend({ sid: number.sid }); // Hero SMS'ten SMS'i tekrar iste
+
+// Mobil cihaz (SIM Bridge) eşleştirme — 30sn'lik tek kullanımlık token
+const { token, qr_payload } = await clearanceRest.numbers.claimToken({ label: 'agency-1' });
+
+// Canlı/otomatik yenilenen karşılığı: panel kendi sunucusu üzerinden proxy'lemeli
+const socketUrl = clearanceRest.numbers.claimSocketUrl({ label: 'agency-1' }); // wss://... — HTTP isteği yapmaz
+
+const apkUrl = clearanceRest.numbers.downloadApkUrl(); // auth gerektirmez, HTTP isteği yapmaz
+```
+
 ---
 
-## Labels — inspector facet'leri
+## Labels — inspector facet'leri (yalnızca Node)
 
 `INSPECTOR_URL` açıkken her istek `@sqaft/reverse-inspector`'a bir `labels` objesi
 (key→value map) taşır — UI'da facet filtrelemenin temeli. SDK her isteğe kendi
@@ -193,21 +272,7 @@ value'lar string'e coerce edilir, `null`/`undefined`/`''` düşer.
 
 ---
 
-## Hata hiyerarşisi
-
-Her `resolve` / `wait` çağrısı, başarılı olmayan **her** sonuçta bir hata fırlatır —
-belirsiz bir dönüş değeri (`null`, `{ code: null }`, `{ error, status }`) asla vermez.
-Hepsi `ChallengeError`'dan türer:
-
-| Sınıf | Ne zaman | Ek alanlar |
-|---|---|---|
-| `ChallengeTimeoutError` | Sunucu ya da istemci deadline'ı doldu, beklenen şey hiç gelmedi | `waitedMs`, `jobId` |
-| `ChallengeProviderError` | Harici sağlayıcı (2captcha/capsolver/nonecap) hata döndürdü / çözemedi | `provider`, `providerCode` |
-| `ChallengeNoResultError` | İstek başarılı ama beklenen değer yok (kod çıkmadı / token yok) | — |
-| `ChallengeRequestError` | Ağ, HTTP 4xx/5xx, geçersiz parametre, çağıran iptali | `status` |
-
-Her hata `.service` (`captchas`/`emails`/`numbers`), `.data` (ham yanıt) ve — inspector
-monitoring açıksa — `.request_id` taşır.
+## Node.js hata hiyerarşisi
 
 ```javascript
 const {
@@ -226,7 +291,7 @@ try {
 }
 ```
 
-## `resolveOutcome` — kendi domain kuralların
+### `resolveOutcome` — kendi domain kuralların
 
 `@sqaft/reverse-client`'ın `resolve_outcome`'u SDK'dan `resolveOutcome` adıyla da export
 edilir. Bir yanıtı deklaratif kurallarla sınıflandırır: ilk eşleşen kural kazanır,
@@ -273,4 +338,177 @@ process'ler kapanışta çağırabilir. `INSPECTOR_URL` set edilmemişse no-op.
 const { flush } = require('@clearance-rest/sdk');
 
 await flush();
+```
+
+---
+
+## PHP SDK
+
+### Kurulum
+
+Composer, `clearance-rest/sdk`'yı Packagist'te bulamaz — bu repoyu bir VCS reposu
+olarak tanıtman gerekir:
+
+```json
+{
+  "repositories": [
+    { "type": "vcs", "url": "https://github.com/clearancerest/clearance-rest-sdk.git" }
+  ],
+  "require": {
+    "clearance-rest/sdk": "^3.1"
+  }
+}
+```
+
+Repo private olduğu için GitHub erişimi tanımlaman gerekir:
+
+```bash
+composer config github-oauth.github.com <token>
+composer require clearance-rest/sdk:^3.1
+```
+
+### Özellikler
+
+- **Tek client, üç servis**: `$client->captchas`, `$client->emails`, `$client->numbers`.
+- **Kesin deadline**: `X-Service-Timeout` header'ı + Guzzle `timeout`/`connect_timeout`
+  (`timeout + graceMs`). Sunucu ölse ya da ağ sessizce düşse bile istek asla süresiz
+  asılı kalmaz — `ChallengeTimeoutException` fırlatılır, otomatik retry yapılmaz.
+- **Enjekte edilebilir HTTP client**: `Client`'a herhangi bir `GuzzleHttp\ClientInterface`
+  verilebilir — Laravel'de `Http::buildClient()` ile `Http::fake()` uyumu için kullanışlı.
+- **Env override**: parametre verilmezse `CLEARANCE_REST_PROJECT_KEY` ve
+  `CLEARANCE_REST_{URL,CAPTCHAS_URL,EMAILS_URL,NUMBERS_URL}` ortam değişkenlerine düşer
+  (Node SDK'sıyla aynı isimler).
+
+**Node SDK'sından farklar** (Node/`@sqaft/reverse-client`'a özgü, PHP'de karşılığı yok):
+`signal` (iptal) parametresi, `labels`/`with_labels` (inspector facet'leri),
+`INSPECTOR_URL` monitoring'i, `resolveOutcome`/`stampRequestId`/`flush` yardımcıları.
+Bunların hiçbiri PHP tarafında Laravel/Guzzle ekosisteminde karşılığı olmayan,
+tamamen Node runtime'ına özgü altyapı olduğu için taşınmadı.
+
+### Kullanım
+
+```php
+use ClearanceRest\Client;
+
+$client = new Client(projectKey: 'example-web');
+// ya da: env CLEARANCE_REST_PROJECT_KEY set edilmişse hiç parametre vermeden
+// $client = new Client();
+```
+
+#### Captchas: `resolve`
+
+```php
+$solution = $client->captchas->resolve(
+    task: [ 'type' => 'ImageToTextTask', 'body' => '<base64-image>' ],
+    provider: 'capsolver',
+    timeout: 30_000,
+);
+
+echo \ClearanceRest\Services\Captchas::solutionValue($solution); // "abc123"
+```
+
+Başarısız her sonuçta tipli bir exception **fırlatır**: süre dolarsa
+`ChallengeTimeoutException`, sağlayıcı çözemezse `ChallengeProviderException`, yanıtta
+token yoksa `ChallengeNoResultException`.
+
+#### Emails: `wait` ve hesap/OAuth yönetimi
+
+```php
+$email = $client->emails->wait(
+    emailAccount: 'kullanici@domain.com',
+    matchRegex: 'Doğrulama',
+    codeRegex: '\d{6}',
+    timeout: 45_000,
+);
+echo $email['code'];
+
+// Gmail/Outlook bağlama akışı
+$authorizeUrl = $client->emails->oauthStart('gmail', 'https://panel.example/callback', 'opak-durum-degeri')['authorize_url'];
+$result = $client->emails->oauthResult('gmail', $token);
+$accounts = $client->emails->accounts('gmail')['accounts'];
+
+try {
+    $client->emails->disconnect('gmail', 'a@b.com');
+} catch (\ClearanceRest\Exceptions\ChallengeRequestException $e) {
+    if ($e->getStatus() !== 404) throw $e; // 404 = zaten bağlı değildi, idempotent kabul et
+}
+```
+
+#### Numbers: `wait` / `rent` / `release` / `list`
+
+```php
+$number = $client->numbers->rent(service: 'afp', country: 6, maxPrice: 0.3, timeout: 15_000)['number'];
+
+$sms = $client->numbers->wait(number: $number['phoneNumber'], codeRegex: '\d{4,6}', timeout: 120_000);
+
+$client->numbers->release(sid: $number['sid']);
+
+$numbers = $client->numbers->list(sync: true)['numbers'];
+
+// Twilio
+$client->numbers->rent(provider: 'twilio', phoneNumbers: ['+14155550100']);
+$client->numbers->availables(country: 'US', sms: true);
+```
+
+#### Numbers: referans veri + Hero SMS/mobile
+
+```php
+$countries = $client->numbers->countries()['countries'];               // provider: 'herosms'
+$services  = $client->numbers->services(country: 6)['services'];
+$prices    = $client->numbers->prices(country: 6, service: 'afp')['prices'];
+$operators = $client->numbers->operators(country: 6)['operators'];
+
+$cheapest = $client->numbers->rentCheapest(service: 'afp', country: 6); // { success, number }
+
+$client->numbers->resend(sid: $number['sid']); // Hero SMS'ten SMS'i tekrar iste
+
+$claim = $client->numbers->claimToken(label: 'agency-1'); // { token, expires_at, qr_payload }
+$socketUrl = $client->numbers->claimSocketUrl(label: 'agency-1'); // wss://... — HTTP isteği yapmaz
+$apkUrl = $client->numbers->downloadApkUrl(); // auth gerektirmez, HTTP isteği yapmaz
+```
+
+### PHP hata hiyerarşisi
+
+| Sınıf | Ne zaman | Ek getter'lar |
+|---|---|---|
+| `ChallengeTimeoutException` | Sunucu ya da istemci deadline'ı doldu | `getWaitedMs()`, `getJobId()` |
+| `ChallengeProviderException` | Harici sağlayıcı hata döndürdü / çözemedi | `getProvider()`, `getProviderCode()` |
+| `ChallengeNoResultException` | İstek başarılı ama beklenen değer yok | — |
+| `ChallengeRequestException` | Ağ, HTTP 4xx/5xx, geçersiz parametre | `getStatus()` |
+
+Hepsi `ClearanceRest\Exceptions\ChallengeException`'dan türer; `getService()` ve
+`getData()` (ham yanıt gövdesi) her sınıfta ortaktır.
+
+```php
+use ClearanceRest\Exceptions\{ChallengeException, ChallengeTimeoutException, ChallengeNoResultException};
+
+try {
+    $email = $client->emails->wait(emailAccount: 'test@example.com', codeRegex: '\d{6}', timeout: 5_000);
+    use($email['code']);
+} catch (ChallengeTimeoutException $e) {
+    handleTimeout($e->getWaitedMs());
+} catch (ChallengeNoResultException $e) {
+    handleNoCode();
+} catch (ChallengeException $e) {
+    handleServiceError($e); // şemsiye
+}
+```
+
+### Testler
+
+```bash
+composer install
+composer test    # vendor/bin/phpunit
+```
+
+`php/tests` gerçek ağ isteği atmaz — Guzzle `MockHandler` ile `Client`'a enjekte
+edilen sahte bir HTTP client kullanır.
+
+---
+
+## Geliştirme
+
+```bash
+npm install && npm test   # Node testleri (node/test)
+composer install && composer test   # PHP testleri (php/tests)
 ```

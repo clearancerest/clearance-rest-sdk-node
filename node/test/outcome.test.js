@@ -17,7 +17,7 @@ function listen(handler) {
 	});
 }
 function freshSdk(env = {}) {
-	for (const k of Object.keys(require.cache)) if (k.includes('/clearance-rest-sdk/src/')) delete require.cache[k];
+	for (const k of Object.keys(require.cache)) if (k.includes('/clearance-rest-sdk/node/src/')) delete require.cache[k];
 	for (const [k, v] of Object.entries(env)) { if (v === '' || v === undefined) delete process.env[k]; else process.env[k] = v; }
 	return require('../src/index.js');
 }

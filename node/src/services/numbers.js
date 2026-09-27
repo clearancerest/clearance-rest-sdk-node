@@ -2,6 +2,7 @@ const config = require('../config');
 const { buildUrl, sendRequest } = require('../utils');
 const { ChallengeRequestError } = require('../errors');
 const { WaitNoCodeError } = require('../errors/rule-errors');
+const getProjectKey = require('../auth-config');
 
 /**
  * Belirtilen numaraya SMS gelene kadar senkron olarak bekler.
@@ -258,6 +259,153 @@ async function prices(options = {}) {
 }
 
 /**
+ * Twilio'nun kiralanabilir (satın alınmamış) numaralarını listeler
+ * (`GET /providers/twilio/availables`).
+ *
+ * @param {object} options
+ * @param {string} options.country - ISO ülke kodu (`US`, `GB`, `TR`...) (Zorunlu)
+ * @param {boolean} [options.sms=true] - SMS kabiliyeti filtresi
+ * @param {boolean} [options.mms=false] - MMS kabiliyeti filtresi
+ * @param {boolean} [options.voice=false] - Voice kabiliyeti filtresi
+ * @param {string} [options.type='Local'] - Numara tipi: `Local`, `Mobile`, `National`, `TollFree`
+ * @param {number} [options.timeout]
+ * @param {AbortSignal} [options.signal]
+ * @param {Record<string, any>} [options.labels]
+ * @returns {Promise<any>}
+ */
+async function availables(options = {}) {
+	if (!options.country) {
+		throw new ChallengeRequestError('country parametresi zorunludur.', { service: 'numbers' });
+	}
+
+	const params = { country: options.country };
+	if (options.sms !== undefined) params.sms = options.sms ? 'true' : 'false';
+	if (options.mms !== undefined) params.mms = options.mms ? 'true' : 'false';
+	if (options.voice !== undefined) params.voice = options.voice ? 'true' : 'false';
+	if (options.type !== undefined) params.type = options.type;
+
+	return sendRequest(buildUrl(config.numbersUrl, '/providers/twilio/availables', params), {
+		method: 'GET',
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.availables', options, 'twilio'),
+		meta: { provider: 'twilio' },
+	});
+}
+
+/**
+ * Provider'a göre ülke başına operatör listesini döner
+ * (`GET /providers/{provider}/operators`, bugün yalnızca herosms destekler).
+ *
+ * @param {object} [options]
+ * @param {string} [options.provider='herosms']
+ * @param {number|string} [options.country] - o ülkeyle sınırla
+ * @returns {Promise<any>}
+ */
+async function operators(options = {}) {
+	const provider = options.provider || 'herosms';
+	const params = {};
+	if (options.country !== undefined) params.country = options.country;
+	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/operators`, params), {
+		method: 'GET',
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.operators', options, provider),
+		meta: { provider },
+	});
+}
+
+/**
+ * Hero SMS'ten SMS'in tekrar gönderilmesini ister
+ * (`POST /providers/{provider}/resend`, bugün yalnızca herosms destekler).
+ *
+ * @param {object} options
+ * @param {string} [options.provider='herosms']
+ * @param {string} options.sid - numaranın `numbers.id`'si (`/numbers/list` cevabındaki `sid`) (Zorunlu)
+ * @param {number} [options.timeout]
+ * @param {AbortSignal} [options.signal]
+ * @param {Record<string, any>} [options.labels]
+ * @returns {Promise<any>}
+ */
+async function resend(options = {}) {
+	const provider = options.provider || 'herosms';
+	if (!options.sid) {
+		throw new ChallengeRequestError('sid parametresi zorunludur.', { service: 'numbers' });
+	}
+	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/resend`), {
+		method: 'POST',
+		body: { sid: options.sid },
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.resend', options, provider),
+		meta: { provider },
+	});
+}
+
+/**
+ * Bir numarayı bu projeye eklemek için tek kullanımlık bir token/QR üretir
+ * (`POST /providers/mobile/claim/rest`). 30 saniye içinde tüketilmezse geçersizleşir —
+ * canlı/otomatik yenilenen bir akış için `claimSocketUrl()` tercih edilmelidir.
+ *
+ * @param {object} [options]
+ * @param {string} [options.label] - panelin kendi notu
+ * @param {boolean} [options.preview] - `true` ise JSON yerine QR'ı resim olarak döner
+ * @param {number} [options.timeout]
+ * @param {AbortSignal} [options.signal]
+ * @param {Record<string, any>} [options.labels]
+ * @returns {Promise<any>}
+ */
+async function claimToken(options = {}) {
+	const params = {};
+	if (options.preview !== undefined) params.preview = options.preview ? 'true' : 'false';
+
+	const body = {};
+	if (options.label !== undefined) body.label = options.label;
+
+	return sendRequest(buildUrl(config.numbersUrl, '/providers/mobile/claim/rest', params), {
+		method: 'POST',
+		body,
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.claim_token', options, 'mobile'),
+		meta: { provider: 'mobile' },
+	});
+}
+
+/**
+ * Mobil cihaz eşleştirme WebSocket'inin URL'ini üretir. HTTP isteği yapmaz.
+ *
+ * Bu endpoint `X-Project-Key` header'ı DEĞİL, `?project_key=` query parametresi ile
+ * doğrulanır (tarayıcı WebSocket'i custom header gönderemez) — bkz.
+ * clearance-rest-numbers API.md "GET /providers/mobile/claim/socket".
+ *
+ * @param {object} [options]
+ * @param {string} [options.label] - her `qr` event'inde üretilen token'a yazılan not
+ * @returns {string}
+ */
+function claimSocketUrl(options = {}) {
+	const httpUrl = buildUrl(config.numbersUrl, '/providers/mobile/claim/socket', {
+		project_key: getProjectKey(),
+		label: options.label,
+	});
+	return httpUrl.replace(/^http/, 'ws');
+}
+
+/**
+ * Mobil eşleştirme uygulamasının (SIM Bridge) en son APK'sını indirmek için
+ * doğrudan bağlantı üretir. HTTP isteği yapmaz, auth gerektirmez.
+ *
+ * @returns {string}
+ */
+function downloadApkUrl() {
+	return buildUrl(config.numbersUrl, '/providers/mobile/download_apk');
+}
+
+/**
  * `prices()` + `rent()` adımlarını tek çağrıda birleştirir: bir ülke+servis
  * için önce stok var mı bakar, varsa numarayı kiralar.
  *
@@ -326,4 +474,10 @@ module.exports = {
 	countries,
 	services,
 	prices,
+	availables,
+	operators,
+	resend,
+	claimToken,
+	claimSocketUrl,
+	downloadApkUrl,
 };

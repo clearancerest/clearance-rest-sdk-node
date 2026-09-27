@@ -5,7 +5,7 @@ const http = require('node:http');
 // SDK CommonJS — env'i require'dan ÖNCE ayarlayabilmek için modül cache'ini temizler.
 function freshSdk(env = {}) {
 	for (const k of Object.keys(require.cache)) {
-		if (k.includes('/clearance-rest-sdk/src/')) delete require.cache[k];
+		if (k.includes('/clearance-rest-sdk/node/src/')) delete require.cache[k];
 	}
 	for (const [k, v] of Object.entries(env)) {
 		if (v === '' || v === undefined) delete process.env[k];
@@ -182,5 +182,107 @@ test('rentCheapest: stok yoksa (count=0) rent() hiç çağrılmadan ChallengeReq
 	} finally {
 		await srv.close();
 	}
+});
+
+test('availables: GET /providers/twilio/availables?country=&sms=&voice=', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		seen = req.url;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: true, numbers: [{ phoneNumber: '+14155550100' }] }));
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.numbers.availables({ country: 'US', sms: true, voice: true, timeout: 5000 });
+		assert.equal(out.numbers[0].phoneNumber, '+14155550100');
+		assert.ok(seen.startsWith('/providers/twilio/availables?'));
+		assert.ok(seen.includes('country=US'));
+		assert.ok(seen.includes('sms=true'));
+		assert.ok(seen.includes('voice=true'));
+	} finally {
+		await srv.close();
+	}
+});
+
+test('availables: country zorunludur', async () => {
+	const sdk = freshSdk({ INSPECTOR_URL: '' });
+	await assert.rejects(() => sdk.numbers.availables({}), (e) => e.name === 'ChallengeRequestError');
+});
+
+test('operators: GET /providers/herosms/operators?country=', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		seen = req.url;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: true, operators: { 6: ['telkomsel'] } }));
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.numbers.operators({ country: 6, timeout: 5000 });
+		assert.deepEqual(out.operators['6'], ['telkomsel']);
+		assert.equal(seen, '/providers/herosms/operators?country=6');
+	} finally {
+		await srv.close();
+	}
+});
+
+test('resend: POST /providers/herosms/resend { sid }', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => (raw += c));
+		req.on('end', () => {
+			seen = { url: req.url, body: JSON.parse(raw || '{}') };
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ success: true }));
+		});
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.numbers.resend({ sid: 'uuid-1', timeout: 5000 });
+		assert.equal(out.success, true);
+		assert.equal(seen.url, '/providers/herosms/resend');
+		assert.deepEqual(seen.body, { sid: 'uuid-1' });
+	} finally {
+		await srv.close();
+	}
+});
+
+test('resend: sid zorunludur', async () => {
+	const sdk = freshSdk({ INSPECTOR_URL: '' });
+	await assert.rejects(() => sdk.numbers.resend({}), (e) => e.name === 'ChallengeRequestError');
+});
+
+test('claimToken: POST /providers/mobile/claim/rest?preview=true { label }', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => (raw += c));
+		req.on('end', () => {
+			seen = { url: req.url, body: JSON.parse(raw || '{}') };
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ success: true, token: 't-1', expires_at: 1, qr_payload: 'x' }));
+		});
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.numbers.claimToken({ label: 'agency-1', preview: true, timeout: 5000 });
+		assert.equal(out.token, 't-1');
+		assert.equal(seen.url, '/providers/mobile/claim/rest?preview=true');
+		assert.deepEqual(seen.body, { label: 'agency-1' });
+	} finally {
+		await srv.close();
+	}
+});
+
+test('claimSocketUrl: http(s) tabanını ws(s)e çevirir, project_key + label taşır, HTTP isteği yapmaz', () => {
+	const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: 'https://api.clearance.rest/numbers', CLEARANCE_REST_PROJECT_KEY: 'k', INSPECTOR_URL: '' });
+	const url = sdk.numbers.claimSocketUrl({ label: 'agency-1' });
+	assert.equal(url, 'wss://api.clearance.rest/numbers/providers/mobile/claim/socket?project_key=k&label=agency-1');
+});
+
+test('downloadApkUrl: HTTP isteği yapmadan URL üretir', () => {
+	const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: 'https://api.clearance.rest/numbers', INSPECTOR_URL: '' });
+	assert.equal(sdk.numbers.downloadApkUrl(), 'https://api.clearance.rest/numbers/providers/mobile/download_apk');
 });
 

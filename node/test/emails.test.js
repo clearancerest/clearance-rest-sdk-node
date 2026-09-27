@@ -1,0 +1,142 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+
+// SDK CommonJS — env'i require'dan ÖNCE ayarlayabilmek için modül cache'ini temizler.
+function freshSdk(env = {}) {
+	for (const k of Object.keys(require.cache)) {
+		if (k.includes('/clearance-rest-sdk/node/src/')) delete require.cache[k];
+	}
+	for (const [k, v] of Object.entries(env)) {
+		if (v === '' || v === undefined) delete process.env[k];
+		else process.env[k] = v;
+	}
+	return require('../src/index.js');
+}
+
+function listen(handler) {
+	return new Promise((resolve) => {
+		const server = http.createServer(handler);
+		server.listen(0, '127.0.0.1', () => {
+			const { port } = server.address();
+			resolve({
+				url: `http://127.0.0.1:${port}`,
+				close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }),
+			});
+		});
+	});
+}
+
+test('oauthStart: GET /gmail/oauth/start?return_url=&client_state=', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		seen = req.url;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: true, authorize_url: 'https://accounts.google.com/o/oauth2/...' }));
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.emails.oauthStart({
+			provider: 'gmail',
+			returnUrl: 'https://panel.example/callback',
+			clientState: 'state-1',
+			timeout: 5000,
+		});
+		assert.equal(out.authorize_url, 'https://accounts.google.com/o/oauth2/...');
+		assert.ok(seen.startsWith('/gmail/oauth/start?'));
+		assert.ok(seen.includes('return_url='));
+		assert.ok(seen.includes('client_state=state-1'));
+	} finally {
+		await srv.close();
+	}
+});
+
+test('oauthStart: bilinmeyen provider ChallengeRequestError fırlatır', async () => {
+	const sdk = freshSdk({ INSPECTOR_URL: '' });
+	await assert.rejects(
+		() => sdk.emails.oauthStart({ provider: 'yahoo', returnUrl: 'x', clientState: 'y' }),
+		(e) => e.name === 'ChallengeRequestError',
+	);
+});
+
+test('oauthResult: GET /outlook/oauth/result?token=', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		seen = req.url;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: true, email: 'a@b.com', client_state: 'state-1' }));
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.emails.oauthResult({ provider: 'outlook', token: 'tok-1', timeout: 5000 });
+		assert.equal(out.email, 'a@b.com');
+		assert.equal(seen, '/outlook/oauth/result?token=tok-1');
+	} finally {
+		await srv.close();
+	}
+});
+
+test('oauthResult: token zorunludur', async () => {
+	const sdk = freshSdk({ INSPECTOR_URL: '' });
+	await assert.rejects(() => sdk.emails.oauthResult({ provider: 'gmail' }), (e) => e.name === 'ChallengeRequestError');
+});
+
+test('accounts: GET /gmail/accounts', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		seen = req.url;
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: true, accounts: [{ email: 'a@b.com' }] }));
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.emails.accounts({ provider: 'gmail', timeout: 5000 });
+		assert.equal(out.accounts[0].email, 'a@b.com');
+		assert.equal(seen, '/gmail/accounts');
+	} finally {
+		await srv.close();
+	}
+});
+
+test('disconnect: POST /gmail/accounts/disconnect { email }', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => (raw += c));
+		req.on('end', () => {
+			seen = { url: req.url, body: JSON.parse(raw || '{}') };
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ success: true }));
+		});
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.emails.disconnect({ provider: 'gmail', email: 'a@b.com', timeout: 5000 });
+		assert.equal(out.success, true);
+		assert.equal(seen.url, '/gmail/accounts/disconnect');
+		assert.deepEqual(seen.body, { email: 'a@b.com' });
+	} finally {
+		await srv.close();
+	}
+});
+
+test('disconnect: hesap bulunamazsa (404) ChallengeRequestError fırlatır, status 404 taşır', async () => {
+	const srv = await listen((req, res) => {
+		res.writeHead(404, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: false, error: 'hesap bulunamadı' }));
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
+		await assert.rejects(
+			() => sdk.emails.disconnect({ provider: 'gmail', email: 'nope@b.com', timeout: 5000 }),
+			(e) => e.name === 'ChallengeRequestError' && e.status === 404,
+		);
+	} finally {
+		await srv.close();
+	}
+});
+
+test('disconnect: email zorunludur', async () => {
+	const sdk = freshSdk({ INSPECTOR_URL: '' });
+	await assert.rejects(() => sdk.emails.disconnect({ provider: 'gmail' }), (e) => e.name === 'ChallengeRequestError');
+});

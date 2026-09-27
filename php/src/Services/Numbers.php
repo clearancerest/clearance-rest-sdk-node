@@ -1,0 +1,393 @@
+<?php
+
+namespace ClearanceRest\Services;
+
+use ClearanceRest\Exceptions\ChallengeRequestException;
+use ClearanceRest\Exceptions\Internal\WaitNoCodeException;
+use ClearanceRest\Transport;
+
+final class Numbers
+{
+	public function __construct(
+		private readonly Transport $transport,
+		private readonly string $baseUrl,
+		private readonly ?string $projectKey,
+	) {
+	}
+
+	/**
+	 * Belirtilen numaraya SMS gelene kadar senkron olarak bekler.
+	 *
+	 * Süre dolarsa `ChallengeTimeoutException` fırlatır. Bir `codeRegex` verildiyse ve
+	 * eşleşen SMS'ten kod çıkarılamadıysa `ChallengeNoResultException` fırlatır
+	 * (`requireCode: false` ile kapatılabilir).
+	 *
+	 * @param string $number SMS'in bekleneceği alıcı numara (E.164, örn. +905321112233) (Zorunlu)
+	 * @param int $timestamp bu andan sonra gelen SMS'ler dikkate alınır (ms veya saniye)
+	 * @param string|null $sender yalnızca bu göndericiden gelen SMS'ler beklenir
+	 * @param string|null $matchRegex SMS içeriği filtresi
+	 * @param string|null $codeRegex SMS içeriğinden kod çıkarma regex'i
+	 * @param bool $requireCode `codeRegex` verildiyse kod zorunlu mu
+	 * @return array<string, mixed>
+	 */
+	public function wait(
+		string $number,
+		int $timestamp = 0,
+		?string $sender = null,
+		?string $matchRegex = null,
+		?string $codeRegex = null,
+		bool $requireCode = true,
+		?int $timeout = null,
+	): array {
+		$params = array_filter([
+			'number' => $number,
+			'timestamp' => $timestamp,
+			'sender' => $sender,
+			'match_regex' => $matchRegex,
+			'code_regex' => $codeRegex,
+		], static fn ($v) => $v !== null);
+
+		$url = Transport::buildUrl($this->baseUrl, '/sms/wait', $params);
+
+		$needCode = $codeRegex !== null && $requireCode;
+
+		return $this->transport->send($url, [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'numbers',
+			'rules' => $needCode
+				? [
+					[ static fn ($d) => $d === null || ($d['code'] ?? null) === null || $d['code'] === '', WaitNoCodeException::class ],
+					[ static fn () => true, 'ok' ],
+				]
+				: null,
+		]);
+	}
+
+	/**
+	 * Bir veya birden fazla numara kiralar (`POST /providers/{provider}/rent`).
+	 *
+	 * Twilio ile herosms'in kiralama parametreleri farklıdır — bu metot herosms'e
+	 * göre şekillenir (varsayılan `provider: 'herosms'`). Twilio için
+	 * `provider: 'twilio', phoneNumbers: [...]` geçilebilir.
+	 *
+	 * @param string $provider
+	 * @param string|null $service herosms servis kodu (ör. 'afp' = VFS Global) (herosms'te zorunlu)
+	 * @param int|string|null $country herosms sayısal ülke id'si (herosms'te zorunlu)
+	 * @param int|null $quantity kaç numara (1-20); verilirse yanıt her zaman `numbers[]`
+	 * @param float|null $maxPrice aktivasyon başına üst fiyat
+	 * @param string|null $operator operatör filtresi
+	 * @param string|null $phoneException hariç tutulacak numara önekleri
+	 * @param string|array<int, string>|null $phoneNumbers twilio için E.164 numara(lar)
+	 * @param string|null $phoneNumber twilio için tek bir E.164 numara
+	 * @return array<string, mixed>
+	 */
+	public function rent(
+		string $provider = 'herosms',
+		?string $service = null,
+		int|string|null $country = null,
+		?int $quantity = null,
+		?float $maxPrice = null,
+		?string $operator = null,
+		?string $phoneException = null,
+		string|array|null $phoneNumbers = null,
+		?string $phoneNumber = null,
+		?int $timeout = null,
+	): array {
+		$body = array_filter([
+			'service' => $service,
+			'country' => $country,
+			'quantity' => $quantity,
+			'max_price' => $maxPrice,
+			'operator' => $operator,
+			'phone_exception' => $phoneException,
+			'phone_numbers' => $phoneNumbers,
+			'phone_number' => $phoneNumber,
+		], static fn ($v) => $v !== null && $v !== '');
+
+		if ($provider === 'herosms') {
+			if (empty($body['service'])) {
+				throw new ChallengeRequestException('service parametresi zorunludur.', service: 'numbers');
+			}
+			if (!isset($body['country']) || $body['country'] === '') {
+				throw new ChallengeRequestException('country parametresi zorunludur.', service: 'numbers');
+			}
+		}
+
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/rent");
+
+		return $this->transport->send($url, [
+			'method' => 'POST',
+			'body' => $body,
+			'timeout' => $timeout,
+			'service' => 'numbers',
+			'meta' => [ 'provider' => $provider ],
+		]);
+	}
+
+	/**
+	 * Bir numarayı serbest bırakır (`POST /release`). Provider satırdan
+	 * otomatik belirlenir — herosms'te SMS geldiyse aktivasyon tamamlanır,
+	 * gelmediyse iptal edilip bakiye iade edilir.
+	 *
+	 * @param string $sid `numbers/list` cevabındaki `sid` (Twilio'nun providerSid'i de kabul edilir) (Zorunlu)
+	 * @return array<string, mixed>
+	 */
+	public function release(string $sid, ?int $timeout = null): array
+	{
+		$url = Transport::buildUrl($this->baseUrl, '/release');
+
+		return $this->transport->send($url, [
+			'method' => 'POST',
+			'body' => [ 'sid' => $sid ],
+			'timeout' => $timeout,
+			'service' => 'numbers',
+		]);
+	}
+
+	/**
+	 * Projeye ait tüm numaraları listeler (`GET /list`). Her satırda
+	 * `provider` alanı vardır (`twilio` / `mobile` / `herosms`).
+	 *
+	 * @param bool $sync `true` ise önce Twilio + Hero SMS ile uzlaşır (yazma yan etkisi)
+	 * @return array<string, mixed>
+	 */
+	public function list(bool $sync = false, ?int $timeout = null): array
+	{
+		$params = $sync ? [ 'sync' => 'true' ] : [];
+		$url = Transport::buildUrl($this->baseUrl, '/list', $params);
+
+		return $this->transport->send($url, [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'numbers',
+		]);
+	}
+
+	/**
+	 * Provider'ın desteklediği ülkeleri listeler (`GET /providers/{provider}/countries`).
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function countries(string $provider = 'herosms', ?int $timeout = null): array
+	{
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/countries");
+
+		return $this->transport->send($url, [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'numbers',
+			'meta' => [ 'provider' => $provider ],
+		]);
+	}
+
+	/**
+	 * herosms servis kodlarını listeler (`GET /providers/herosms/services`).
+	 *
+	 * @param int|string|null $country o ülkede sunulan servislerle sınırla
+	 * @return array<string, mixed>
+	 */
+	public function services(string $provider = 'herosms', int|string|null $country = null, ?int $timeout = null): array
+	{
+		$params = $country !== null ? [ 'country' => $country ] : [];
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/services", $params);
+
+		return $this->transport->send($url, [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'numbers',
+			'meta' => [ 'provider' => $provider ],
+		]);
+	}
+
+	/**
+	 * Bir ülke + servis için fiyat/stok (`GET /providers/herosms/prices`).
+	 *
+	 * @param int|string $country herosms sayısal ülke id'si (Zorunlu)
+	 * @param string $service herosms servis kodu (Zorunlu)
+	 * @return array<string, mixed>
+	 */
+	public function prices(int|string $country, string $service, string $provider = 'herosms', ?int $timeout = null): array
+	{
+		if ($country === '' || $service === '') {
+			throw new ChallengeRequestException('country ve service parametreleri zorunludur.', service: 'numbers');
+		}
+
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/prices", [ 'country' => $country, 'service' => $service ]);
+
+		return $this->transport->send($url, [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'numbers',
+			'meta' => [ 'provider' => $provider ],
+		]);
+	}
+
+	/**
+	 * `prices()` + `rent()` adımlarını tek çağrıda birleştirir: bir ülke+servis
+	 * için önce stok var mı bakar, varsa numarayı kiralar.
+	 *
+	 * `rent()`'e `maxPrice` GEÇİRMEZ — doğru üst fiyatı bulma işi SDK'da değil,
+	 * numbers servisinde merkezi olarak yapılıyor (bkz. clearance-rest-numbers
+	 * `providers/herosms.js` `requestNumber`); `maxPrice` atlanınca worker devreye girer.
+	 *
+	 * @param string $service herosms servis kodu (ör. 'afp' = VFS Global) (Zorunlu)
+	 * @param int|string $country herosms sayısal ülke id'si (Zorunlu)
+	 * @return array<string, mixed> rent()'in döndürdüğü ile aynı şekil (`{ success, number }`)
+	 */
+	public function rentCheapest(
+		string $service,
+		int|string $country,
+		string $provider = 'herosms',
+		?string $operator = null,
+		?string $phoneException = null,
+		?int $timeout = null,
+	): array {
+		$priceResponse = $this->prices(country: $country, service: $service, provider: $provider, timeout: $timeout);
+		$price = $priceResponse['prices'] ?? null;
+
+		if (empty($price) || empty($price['count'])) {
+			throw new ChallengeRequestException('Bu ülke/servis için stokta numara yok.', service: 'numbers', data: $price);
+		}
+
+		return $this->rent(
+			provider: $provider,
+			service: $service,
+			country: $country,
+			operator: $operator,
+			phoneException: $phoneException,
+			timeout: $timeout,
+		);
+	}
+
+	/**
+	 * Twilio'nun kiralanabilir (satın alınmamış) numaralarını listeler
+	 * (`GET /providers/twilio/availables`).
+	 *
+	 * @param string $country ISO ülke kodu (`US`, `GB`, `TR`...) (Zorunlu)
+	 * @param bool|null $sms SMS kabiliyeti filtresi (varsayılan `true`)
+	 * @param bool|null $mms MMS kabiliyeti filtresi (varsayılan `false`)
+	 * @param bool|null $voice Voice kabiliyeti filtresi (varsayılan `false`)
+	 * @param string|null $type numara tipi: `Local`, `Mobile`, `National`, `TollFree`
+	 * @return array<string, mixed>
+	 */
+	public function availables(
+		string $country,
+		?bool $sms = null,
+		?bool $mms = null,
+		?bool $voice = null,
+		?string $type = null,
+		?int $timeout = null,
+	): array {
+		$params = array_filter([
+			'country' => $country,
+			'sms' => $sms === null ? null : ($sms ? 'true' : 'false'),
+			'mms' => $mms === null ? null : ($mms ? 'true' : 'false'),
+			'voice' => $voice === null ? null : ($voice ? 'true' : 'false'),
+			'type' => $type,
+		], static fn ($v) => $v !== null);
+
+		$url = Transport::buildUrl($this->baseUrl, '/providers/twilio/availables', $params);
+
+		return $this->transport->send($url, [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'numbers',
+			'meta' => [ 'provider' => 'twilio' ],
+		]);
+	}
+
+	/**
+	 * Provider'a göre ülke başına operatör listesini döner
+	 * (`GET /providers/{provider}/operators`, bugün yalnızca herosms destekler).
+	 *
+	 * @param int|string|null $country o ülkeyle sınırla
+	 * @return array<string, mixed>
+	 */
+	public function operators(string $provider = 'herosms', int|string|null $country = null, ?int $timeout = null): array
+	{
+		$params = $country !== null ? [ 'country' => $country ] : [];
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/operators", $params);
+
+		return $this->transport->send($url, [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'numbers',
+			'meta' => [ 'provider' => $provider ],
+		]);
+	}
+
+	/**
+	 * Hero SMS'ten SMS'in tekrar gönderilmesini ister
+	 * (`POST /providers/{provider}/resend`, bugün yalnızca herosms destekler).
+	 *
+	 * @param string $sid numaranın `numbers.id`'si (`/numbers/list` cevabındaki `sid`) (Zorunlu)
+	 * @return array<string, mixed>
+	 */
+	public function resend(string $sid, string $provider = 'herosms', ?int $timeout = null): array
+	{
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/resend");
+
+		return $this->transport->send($url, [
+			'method' => 'POST',
+			'body' => [ 'sid' => $sid ],
+			'timeout' => $timeout,
+			'service' => 'numbers',
+			'meta' => [ 'provider' => $provider ],
+		]);
+	}
+
+	/**
+	 * Bir numarayı bu projeye eklemek için tek kullanımlık bir token/QR üretir
+	 * (`POST /providers/mobile/claim/rest`). 30 saniye içinde tüketilmezse
+	 * geçersizleşir — canlı/otomatik yenilenen bir akış için `claimSocketUrl()`
+	 * tercih edilmelidir.
+	 *
+	 * @param string|null $label panelin kendi notu
+	 * @param bool|null $preview `true` ise JSON yerine QR'ı resim olarak döner
+	 * @return array<string, mixed>
+	 */
+	public function claimToken(?string $label = null, ?bool $preview = null, ?int $timeout = null): array
+	{
+		$params = $preview === null ? [] : [ 'preview' => $preview ? 'true' : 'false' ];
+		$body = array_filter([ 'label' => $label ], static fn ($v) => $v !== null);
+
+		$url = Transport::buildUrl($this->baseUrl, '/providers/mobile/claim/rest', $params);
+
+		return $this->transport->send($url, [
+			'method' => 'POST',
+			'body' => $body,
+			'timeout' => $timeout,
+			'service' => 'numbers',
+			'meta' => [ 'provider' => 'mobile' ],
+		]);
+	}
+
+	/**
+	 * Mobil cihaz eşleştirme WebSocket'inin URL'ini üretir. HTTP isteği yapmaz.
+	 *
+	 * Bu endpoint `X-Project-Key` header'ı DEĞİL, `?project_key=` query parametresi
+	 * ile doğrulanır (tarayıcı WebSocket'i custom header gönderemez) — bkz.
+	 * clearance-rest-numbers API.md "GET /providers/mobile/claim/socket".
+	 *
+	 * @param string|null $label her `qr` event'inde üretilen token'a yazılan not
+	 */
+	public function claimSocketUrl(?string $label = null): string
+	{
+		$httpUrl = Transport::buildUrl($this->baseUrl, '/providers/mobile/claim/socket', [
+			'project_key' => $this->projectKey,
+			'label' => $label,
+		]);
+
+		return preg_replace('#^http#', 'ws', $httpUrl);
+	}
+
+	/**
+	 * Mobil eşleştirme uygulamasının (SIM Bridge) en son APK'sını indirmek için
+	 * doğrudan bağlantı üretir. HTTP isteği yapmaz, auth gerektirmez.
+	 */
+	public function downloadApkUrl(): string
+	{
+		return Transport::buildUrl($this->baseUrl, '/providers/mobile/download_apk');
+	}
+}
