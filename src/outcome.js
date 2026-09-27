@@ -1,11 +1,10 @@
-// Geriye dönük uyum sarmalayıcısı. Asıl `resolve_outcome` mekanizması artık
-// `@sqaft/reverse-client`'ta ve SDK servisleri onu `sendRequest(url, { rules })` ile
-// MOTOR İÇİNDE çalıştırıyor (bkz. src/services/*.js). Bu modül yalnızca:
-//   - eski `resolveOutcome` / `stampRequestId` isimlerini koruyor (public API, README'de belgeli),
-//   - motor DIŞINDAN (bir yanıt elde edildikten sonra) elle sınıflandırma yapan çağıranlar için.
+// `resolve_outcome` mekanizması `@sqaft/reverse-client`'ta yaşar; SDK servisleri onu
+// `sendRequest(url, { rules })` ile MOTOR İÇİNDE çalıştırır (bkz. src/services/*.js). Bu
+// modül `resolveOutcome` / `stampRequestId`'i public API olarak export eder (README'de
+// belgeli), motor DIŞINDAN (bir yanıt elde edildikten sonra) elle sınıflandırma yapan
+// çağıranlar için.
 //
-// Not: rule şekli artık paketinki — `[ match, ErrorClass | 'tag' ]`. Eski `(d) => Error`
-// factory şekli DESTEKLENMİYOR.
+// Rule şekli: `[ match, ErrorClass | 'tag' ]` — `match` bir `(data) => boolean`.
 const { resolve_outcome } = require('@sqaft/reverse-client');
 const { ChallengeError } = require('./errors');
 
@@ -27,13 +26,13 @@ function stampRequestId(error, data) {
 
 function resolveOutcome(data, rules, ctx = {}) {
 	try {
-		// Paket bir eşleşmede string outcome etiketi döner; eski SDK sözleşmesi her
-		// eşleşmede GÖVDEYİ döndürüyordu — uyum için etiketi yutup `data` döndürüyoruz.
+		// Eşleşen kural bir string etiket döndürürse SDK sözleşmesi gövdeyi (`data`)
+		// döndürür — etiketin kendisi çağırana sızmaz.
 		resolve_outcome(data, rules, { ...ctx });
 		return data;
 	} catch (err) {
 		if (err && err.name === 'UnmatchedOutcomeError') {
-			// Paketin generic hatası yerine SDK'nın tabanını fırlat (eski davranış).
+			// Hiçbir kural eşleşmezse SDK'nın kendi taban hatasını fırlat.
 			throw stampRequestId(
 				new ChallengeError('beklenmeyen challenge yanıtı', { service: ctx.service, data }),
 				data,

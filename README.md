@@ -83,9 +83,9 @@ console.log(email.subject); // "Doğrulama Kodunuz"
 console.log(email.text);
 ```
 
-`code_regex` verildiyse ve eşleşen e-postadan kod çıkarılamazsa
-`ChallengeNoResultError` fırlatılır (artık sessizce `{ code: null }` DÖNMEZ).
-Sadece e-posta gövdesi lazımsa ve kod opsiyonelse `requireCode: false` geç.
+`code_regex` verildiyse ve eşleşen e-postadan kod çıkarılamazsa `ChallengeNoResultError`
+fırlatılır — sessizce `{ code: null }` DÖNMEZ. Sadece e-posta gövdesi lazımsa ve kod
+opsiyonelse `requireCode: false` geç.
 
 ### Numbers / SMS: `wait`
 
@@ -242,9 +242,35 @@ const body = resolveOutcome(response, [
 ]);
 ```
 
-> **Not:** rule şekli artık paketinki — eski `(data) => Error` factory fonksiyonları
-> DESTEKLENMİYOR. SDK'nın kendi servisleri (`captchas`/`emails`/`numbers`) bu kuralları
-> zaten `sendRequest(url, { rules })` ile **motor içinde** çalıştırıyor; motor içinde
-> çalışınca fırlatılan hata `request_id` korelasyonunu ve `phase: 'domain'` inspector
-> event'ini otomatik alır. `resolveOutcome` / `stampRequestId` yalnızca motor dışından
-> elle sınıflandırma yapan çağıranlar için korunuyor.
+> **Not:** her kural `[ match, ErrorClass | 'tag' ]` şeklindedir — `match` bir `(data) =>
+> boolean`, ikinci eleman ya fırlatılacak bir `ErrorClass` ya da eşleşince gövdeyi
+> (`data`) döndürecek bir string etikettir. SDK'nın kendi servisleri (`captchas`/`emails`/
+> `numbers`) bu kuralları zaten `sendRequest(url, { rules })` ile **motor içinde**
+> çalıştırıyor; motor içinde çalışınca fırlatılan hata `request_id` korelasyonunu ve
+> `phase: 'domain'` inspector event'ini otomatik alır. `resolveOutcome` / `stampRequestId`
+> yalnızca motor dışından (bir yanıt elde edildikten sonra) elle sınıflandırma yapan
+> çağıranlar için var.
+
+### `stampRequestId` — motor dışı korelasyon damgası
+
+Motor dışında elle sınıflandırma yapan çağıranlar için: bir hataya, yanıt gövdesinden
+okunan korelasyon kimliğini (`request_id`) elle iğneler — motor içinde çalışan istekler
+bunu otomatik alır, bu fonksiyon yalnızca elle sınıflandırma yapılan yol için var.
+
+```javascript
+const { stampRequestId, ChallengeProviderError } = require('@clearance-rest/sdk');
+
+const err = stampRequestId(new ChallengeProviderError('...'), responseBody);
+console.log(err.request_id); // responseBody'den okunan korelasyon kimliği (varsa)
+```
+
+### `flush` — bekleyen inspector event'lerini akıt
+
+`INSPECTOR_URL` açıkken elde kalan monitoring event'lerini gönderir; uzun ömürlü
+process'ler kapanışta çağırabilir. `INSPECTOR_URL` set edilmemişse no-op.
+
+```javascript
+const { flush } = require('@clearance-rest/sdk');
+
+await flush();
+```

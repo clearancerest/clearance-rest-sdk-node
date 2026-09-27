@@ -1,7 +1,6 @@
 // SDK'nın tüm HTTP trafiği buradan geçer. `@sqaft/reverse-client`'ın motoru kullanılır:
 // bağlantı havuzu, gövde parse, retry policy alt yapısı ve — `INSPECTOR_URL` set edilmişse —
-// inspector monitoring HEPSİ motordan gelir. (Eski `src/monitoring.js` paralel observer'ı
-// kaldırıldı; artık `create_client({ monitoring })` doğal yolu kullanılıyor.)
+// inspector monitoring HEPSİ `create_client({ monitoring })` üzerinden motordan gelir.
 
 const { create_client } = require('@sqaft/reverse-client');
 const { ServiceTimeoutError, HttpError, OperationFailedError } = require('./errors/rule-errors');
@@ -39,9 +38,9 @@ function getClient() {
 	return _client;
 }
 
-// Elde kalan monitoring event'lerini gönderir (eski `flush` API'si). Uzun ömürlü
-// process'ler kapanışta çağırabilir; monitoring transport'u zaten unref'li timer +
-// circuit breaker ile kendi başına akıtıyor, bu yalnızca temiz kapanış içindir.
+// Elde kalan monitoring event'lerini gönderir. Uzun ömürlü process'ler kapanışta
+// çağırabilir; monitoring transport'u zaten unref'li timer + circuit breaker ile kendi
+// başına akıtıyor, bu yalnızca temiz kapanış içindir.
 async function flush() {
 	try {
 		await _client?.dispose();

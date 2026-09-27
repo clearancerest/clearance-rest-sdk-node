@@ -25,8 +25,8 @@ function solutionValue(d) {
 
 const TERMINAL_OK = new Set(['solved', 'ready']);
 
-// captchas.js:72/78/82'deki üç eski provider kuralının birleşik eşleştiricisi — hangi
-// sağlayıcının hata döndürdüğünü CaptchaProviderError gövde şeklinden ayırt ediyor.
+// Üç sağlayıcının (capsolver/2captcha/nonecap) hata gövde şekli farklıdır — bu
+// eşleştirici hangi sağlayıcının hata döndürdüğünü gövde şeklinden ayırt eder.
 function isProviderError(d) {
 	return d && (
 		d.errorId ||

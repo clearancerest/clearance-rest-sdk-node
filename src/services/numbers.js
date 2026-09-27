@@ -265,7 +265,7 @@ async function prices(options = {}) {
  * (maxPrice hiç verilmezse Hero SMS yalnızca kendi doğrudan — genelde boş —
  * stoğundan çekmeye çalışıp NO_NUMBERS döner; `prices()`'ın raporladığı `cost`
  * da güvenilir bir taban değil, gerçek anlık tabanın altında kalabiliyor)
- * artık SDK'da DEĞİL, numbers servisinde merkezi olarak yapılıyor (bkz.
+ * SDK'da DEĞİL, numbers servisinde merkezi olarak yapılıyor (bkz.
  * clearance-rest-numbers `providers/herosms.js` `requestNumber` — `cost`'tan
  * başlayıp NO_NUMBERS aldıkça katlanarak büyüyen bir tavanla otomatik tekrar
  * dener). SDK/panel/düz curl gibi her istemcinin bunu kendi başına tekrar

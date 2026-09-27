@@ -65,7 +65,7 @@ class CaptchaTimeoutError extends ChallengeTimeoutError {
 	}
 }
 
-// Üç eski kural tek sınıfta — gövde şekline göre sağlayıcıyı ayırt eder:
+// Üç sağlayıcının hata gövdesi tek sınıfta birleşir — gövde şekline göre sağlayıcıyı ayırt eder:
 //   { errorId }                        → capsolver runtime hatası
 //   { code: 'ERROR_...' }              → 2captcha
 //   { status: <solved/ready dışı> }    → nonecap / nonecap-browser
