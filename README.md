@@ -92,7 +92,7 @@ Captcha task'ı gönderir ve sağlayıcı çözümü döndürene kadar bekler (`
 
 ```javascript
 const solution = await clearanceRest.captchas.resolve({
-  provider: 'capsolver',
+  captchaProvider: 'capsolver',
   task: {
     type: 'ImageToTextTask',
     body: '<base64-image>'
@@ -134,19 +134,19 @@ opsiyonelse `requireCode: false` geç.
 ```javascript
 // Gmail/Outlook bağlama akışını başlat — dönen URL'e kullanıcı yönlendirilir
 const { authorize_url } = await clearanceRest.emails.oauthStart({
-  provider: 'gmail',
+  emailProvider: 'gmail',
   returnUrl: 'https://panel.example/callback',
   clientState: 'opak-durum-degeri',
 });
 
 // Callback sonrası tek kullanımlık token'ı teyit et
-const result = await clearanceRest.emails.oauthResult({ provider: 'gmail', token });
+const result = await clearanceRest.emails.oauthResult({ emailProvider: 'gmail', token });
 
 // Bu projeye bağlı hesapları listele
-const { accounts } = await clearanceRest.emails.accounts({ provider: 'gmail' });
+const { accounts } = await clearanceRest.emails.accounts({ emailProvider: 'gmail' });
 
 // Bir hesabın bağlantısını kes (zaten bağlı değilse servis 404 döner)
-await clearanceRest.emails.disconnect({ provider: 'gmail', email: 'a@b.com' });
+await clearanceRest.emails.disconnect({ emailProvider: 'gmail', email: 'a@b.com' });
 ```
 
 #### Numbers / SMS: `wait`
@@ -169,7 +169,7 @@ console.log(sms.body); // "Kodunuz 123456"
 #### Numbers: `rent` / `release` / `list`
 
 Geçici numara kiralama (Hero SMS) ve serbest bırakma. `rent` varsayılan olarak
-`provider: 'herosms'` kullanır.
+`numberProvider: 'herosms'` kullanır.
 
 ```javascript
 // Hero SMS'ten VFS Global (afp) için Endonezya (6) numarası kirala
@@ -188,19 +188,19 @@ const sms = await clearanceRest.numbers.wait({ number: number.phoneNumber, codeR
 // İş bitince serbest bırak (SMS geldiyse tamamlanır, gelmediyse iptal + iade)
 await clearanceRest.numbers.release({ sid: number.sid });
 
-// Projenin tüm numaraları (her satırda `provider` alanı)
+// Projenin tüm numaraları (her satırda `number_provider` alanı)
 const { numbers } = await clearanceRest.numbers.list({ sync: true });
 ```
 
 `quantity > 1` verilirse yanıt her zaman `{ numbers: [{ success, number|error }] }` dizisidir.
 
-Twilio için: `rent({ provider: 'twilio', phoneNumbers: ['+14155550100'] })`, kiralanabilir
+Twilio için: `rent({ numberProvider: 'twilio', phoneNumbers: ['+14155550100'] })`, kiralanabilir
 numaraları görmek için `availables({ country: 'US', sms: true })`.
 
 #### Numbers: referans veri — `countries` / `services` / `prices` / `operators`
 
 ```javascript
-const { countries } = await clearanceRest.numbers.countries();            // provider: 'herosms'
+const { countries } = await clearanceRest.numbers.countries();            // numberProvider: 'herosms'
 const { services }  = await clearanceRest.numbers.services({ country: 6 });
 const { prices }    = await clearanceRest.numbers.prices({ country: 6, service: 'afp' });
 const { operators } = await clearanceRest.numbers.operators({ country: 6 });
@@ -222,7 +222,7 @@ await clearanceRest.numbers.resend({ sid: number.sid }); // Hero SMS'ten SMS'i t
 const { token, qr_payload } = await clearanceRest.numbers.claimToken({ label: 'agency-1' });
 
 // Canlı/otomatik yenilenen karşılığı: sunucu tarafında X-API-Key ile 60 sn'lik tek kullanımlık
-// bilet alır; dönen wss://...?ticket=... URL'i API anahtarını taşımaz, tarayıcıya verilebilir
+// bilet alır; dönen wss://...?mobile_claim_ticket=... URL'i API anahtarını taşımaz, tarayıcıya verilebilir
 const socketUrl = await clearanceRest.numbers.claimSocketUrl({ label: 'agency-1' });
 
 const apkUrl = clearanceRest.numbers.downloadApkUrl(); // auth gerektirmez, HTTP isteği yapmaz
@@ -236,7 +236,7 @@ const apkUrl = clearanceRest.numbers.downloadApkUrl(); // auth gerektirmez, HTTP
 (key→value map) taşır — UI'da facet filtrelemenin temeli. SDK her isteğe kendi
 `op`'unu (`captchas.resolve` / `emails.wait` / `numbers.wait` / `numbers.rent` /
 `numbers.release` / `numbers.list` / `numbers.{countries,services,prices}`),
-captcha'da ve numbers'ın provider'lı çağrılarında ayrıca `provider`'ı basar.
+captcha'da (`captcha_provider`), emails'in (`email_provider`) ve numbers'ın (`number_provider`) provider'lı çağrılarında ayrıca ilgili provider label'ını basar.
 
 Çağıran taraf **ek label** ekleyebilir (ör. hangi hesap / mission için çözüldüğü) —
 böylece inspector'da `account_id` ile filtreleyince challenge istekleri de sonuçlara
@@ -246,7 +246,7 @@ girer. İki yol var:
 
 ```javascript
 await clearanceRest.captchas.resolve({
-  provider: 'capsolver',
+  captchaProvider: 'capsolver',
   task: { /* ... */ },
   labels: { account_id: 'acc_123', mission_code: 'deu' },
 });
@@ -269,7 +269,7 @@ diğer client'larıyla (ör. tüketici tarafının kendi istekleri) da paylaşı
 üst katmanda bir kez sarmalamak yeter.
 
 **Öncelik** (sonraki, öncekini ezer): `with_labels(...)` bağlamı → `options.labels` →
-SDK'nın kendi `op`/`provider`/`service` label'ları. Yani çağıran `op`'u ezemez;
+SDK'nın kendi `op`/`captcha_provider`/`email_provider`/`number_provider`/`service` label'ları. Yani çağıran `op`'u ezemez;
 value'lar string'e coerce edilir, `null`/`undefined`/`''` düşer.
 
 ---
@@ -406,7 +406,7 @@ $client = new Client(apiKey: 'cr_live_...');
 ```php
 $solution = $client->captchas->resolve(
     task: [ 'type' => 'ImageToTextTask', 'body' => '<base64-image>' ],
-    provider: 'capsolver',
+    captchaProvider: 'capsolver',
     timeout: 30_000,
 );
 
@@ -452,14 +452,14 @@ $client->numbers->release(sid: $number['sid']);
 $numbers = $client->numbers->list(sync: true)['numbers'];
 
 // Twilio
-$client->numbers->rent(provider: 'twilio', phoneNumbers: ['+14155550100']);
+$client->numbers->rent(numberProvider: 'twilio', phoneNumbers: ['+14155550100']);
 $client->numbers->availables(country: 'US', sms: true);
 ```
 
 #### Numbers: referans veri + Hero SMS/mobile
 
 ```php
-$countries = $client->numbers->countries()['countries'];               // provider: 'herosms'
+$countries = $client->numbers->countries()['countries'];               // numberProvider: 'herosms'
 $services  = $client->numbers->services(country: 6)['services'];
 $prices    = $client->numbers->prices(country: 6, service: 'afp')['prices'];
 $operators = $client->numbers->operators(country: 6)['operators'];
@@ -470,7 +470,7 @@ $client->numbers->resend(sid: $number['sid']); // Hero SMS'ten SMS'i tekrar iste
 
 $claim = $client->numbers->claimToken(label: 'agency-1'); // { token, expires_at, qr_payload }
 // 60 sn'lik tek kullanımlık bilet alır (HTTP isteği yapar); URL API anahtarını taşımaz, tarayıcıya verilebilir
-$socketUrl = $client->numbers->claimSocketUrl(label: 'agency-1'); // wss://...?ticket=...
+$socketUrl = $client->numbers->claimSocketUrl(label: 'agency-1'); // wss://...?mobile_claim_ticket=...
 $apkUrl = $client->numbers->downloadApkUrl(); // auth gerektirmez, HTTP isteği yapmaz
 ```
 

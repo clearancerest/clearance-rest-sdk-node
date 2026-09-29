@@ -64,13 +64,13 @@ final class Numbers
 	}
 
 	/**
-	 * Bir veya birden fazla numara kiralar (`POST /providers/{provider}/rent`).
+	 * Bir veya birden fazla numara kiralar (`POST /providers/{number_provider}/rent`).
 	 *
 	 * Twilio ile herosms'in kiralama parametreleri farklıdır — bu metot herosms'e
-	 * göre şekillenir (varsayılan `provider: 'herosms'`). Twilio için
-	 * `provider: 'twilio', phoneNumbers: [...]` geçilebilir.
+	 * göre şekillenir (varsayılan `numberProvider: 'herosms'`). Twilio için
+	 * `numberProvider: 'twilio', phoneNumbers: [...]` geçilebilir.
 	 *
-	 * @param string $provider
+	 * @param string $numberProvider
 	 * @param string|null $service herosms servis kodu (ör. 'afp' = VFS Global) (herosms'te zorunlu)
 	 * @param int|string|null $country herosms sayısal ülke id'si (herosms'te zorunlu)
 	 * @param int|null $quantity kaç numara (1-20); verilirse yanıt her zaman `numbers[]`
@@ -82,7 +82,7 @@ final class Numbers
 	 * @return array<string, mixed>
 	 */
 	public function rent(
-		string $provider = 'herosms',
+		string $numberProvider = 'herosms',
 		?string $service = null,
 		int|string|null $country = null,
 		?int $quantity = null,
@@ -104,7 +104,7 @@ final class Numbers
 			'phone_number' => $phoneNumber,
 		], static fn ($v) => $v !== null && $v !== '');
 
-		if ($provider === 'herosms') {
+		if ($numberProvider === 'herosms') {
 			if (empty($body['service'])) {
 				throw new ChallengeRequestException('service parametresi zorunludur.', service: 'numbers');
 			}
@@ -113,14 +113,14 @@ final class Numbers
 			}
 		}
 
-		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/rent");
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$numberProvider}/rent");
 
 		return $this->transport->send($url, [
 			'method' => 'POST',
 			'body' => $body,
 			'timeout' => $timeout,
 			'service' => 'numbers',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
 
@@ -146,7 +146,7 @@ final class Numbers
 
 	/**
 	 * Projeye ait tüm numaraları listeler (`GET /list`). Her satırda
-	 * `provider` alanı vardır (`twilio` / `mobile` / `herosms`).
+	 * `number_provider` alanı vardır (`twilio` / `mobile` / `herosms`).
 	 *
 	 * @param bool $sync `true` ise önce Twilio + Hero SMS ile uzlaşır (yazma yan etkisi)
 	 * @return array<string, mixed>
@@ -164,19 +164,19 @@ final class Numbers
 	}
 
 	/**
-	 * Provider'ın desteklediği ülkeleri listeler (`GET /providers/{provider}/countries`).
+	 * Provider'ın desteklediği ülkeleri listeler (`GET /providers/{number_provider}/countries`).
 	 *
 	 * @return array<string, mixed>
 	 */
-	public function countries(string $provider = 'herosms', ?int $timeout = null): array
+	public function countries(string $numberProvider = 'herosms', ?int $timeout = null): array
 	{
-		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/countries");
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$numberProvider}/countries");
 
 		return $this->transport->send($url, [
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
 
@@ -186,16 +186,16 @@ final class Numbers
 	 * @param int|string|null $country o ülkede sunulan servislerle sınırla
 	 * @return array<string, mixed>
 	 */
-	public function services(string $provider = 'herosms', int|string|null $country = null, ?int $timeout = null): array
+	public function services(string $numberProvider = 'herosms', int|string|null $country = null, ?int $timeout = null): array
 	{
 		$params = $country !== null ? [ 'country' => $country ] : [];
-		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/services", $params);
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$numberProvider}/services", $params);
 
 		return $this->transport->send($url, [
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
 
@@ -206,19 +206,19 @@ final class Numbers
 	 * @param string $service herosms servis kodu (Zorunlu)
 	 * @return array<string, mixed>
 	 */
-	public function prices(int|string $country, string $service, string $provider = 'herosms', ?int $timeout = null): array
+	public function prices(int|string $country, string $service, string $numberProvider = 'herosms', ?int $timeout = null): array
 	{
 		if ($country === '' || $service === '') {
 			throw new ChallengeRequestException('country ve service parametreleri zorunludur.', service: 'numbers');
 		}
 
-		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/prices", [ 'country' => $country, 'service' => $service ]);
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$numberProvider}/prices", [ 'country' => $country, 'service' => $service ]);
 
 		return $this->transport->send($url, [
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
 
@@ -237,12 +237,12 @@ final class Numbers
 	public function rentCheapest(
 		string $service,
 		int|string $country,
-		string $provider = 'herosms',
+		string $numberProvider = 'herosms',
 		?string $operator = null,
 		?string $phoneException = null,
 		?int $timeout = null,
 	): array {
-		$priceResponse = $this->prices(country: $country, service: $service, provider: $provider, timeout: $timeout);
+		$priceResponse = $this->prices(country: $country, service: $service, numberProvider: $numberProvider, timeout: $timeout);
 		$price = $priceResponse['prices'] ?? null;
 
 		if (empty($price) || empty($price['count'])) {
@@ -250,7 +250,7 @@ final class Numbers
 		}
 
 		return $this->rent(
-			provider: $provider,
+			numberProvider: $numberProvider,
 			service: $service,
 			country: $country,
 			operator: $operator,
@@ -292,47 +292,47 @@ final class Numbers
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
-			'meta' => [ 'provider' => 'twilio' ],
+			'meta' => [ 'number_provider' => 'twilio' ],
 		]);
 	}
 
 	/**
 	 * Provider'a göre ülke başına operatör listesini döner
-	 * (`GET /providers/{provider}/operators`, bugün yalnızca herosms destekler).
+	 * (`GET /providers/{number_provider}/operators`, bugün yalnızca herosms destekler).
 	 *
 	 * @param int|string|null $country o ülkeyle sınırla
 	 * @return array<string, mixed>
 	 */
-	public function operators(string $provider = 'herosms', int|string|null $country = null, ?int $timeout = null): array
+	public function operators(string $numberProvider = 'herosms', int|string|null $country = null, ?int $timeout = null): array
 	{
 		$params = $country !== null ? [ 'country' => $country ] : [];
-		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/operators", $params);
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$numberProvider}/operators", $params);
 
 		return $this->transport->send($url, [
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
 
 	/**
 	 * Hero SMS'ten SMS'in tekrar gönderilmesini ister
-	 * (`POST /providers/{provider}/resend`, bugün yalnızca herosms destekler).
+	 * (`POST /providers/{number_provider}/resend`, bugün yalnızca herosms destekler).
 	 *
 	 * @param string $sid numaranın `numbers.id`'si (`/numbers/list` cevabındaki `sid`) (Zorunlu)
 	 * @return array<string, mixed>
 	 */
-	public function resend(string $sid, string $provider = 'herosms', ?int $timeout = null): array
+	public function resend(string $sid, string $numberProvider = 'herosms', ?int $timeout = null): array
 	{
-		$url = Transport::buildUrl($this->baseUrl, "/providers/{$provider}/resend");
+		$url = Transport::buildUrl($this->baseUrl, "/providers/{$numberProvider}/resend");
 
 		return $this->transport->send($url, [
 			'method' => 'POST',
 			'body' => [ 'sid' => $sid ],
 			'timeout' => $timeout,
 			'service' => 'numbers',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
 
@@ -358,7 +358,7 @@ final class Numbers
 			'body' => $body,
 			'timeout' => $timeout,
 			'service' => 'numbers',
-			'meta' => [ 'provider' => 'mobile' ],
+			'meta' => [ 'number_provider' => 'mobile' ],
 		]);
 	}
 
@@ -381,10 +381,10 @@ final class Numbers
 			'body' => $body,
 			'timeout' => $timeout,
 			'service' => 'numbers',
-			'meta' => [ 'provider' => 'mobile' ],
+			'meta' => [ 'number_provider' => 'mobile' ],
 		]);
 
-		$httpUrl = Transport::buildUrl($this->baseUrl, '/providers/mobile/claim/socket', [ 'ticket' => $res['ticket'] ]);
+		$httpUrl = Transport::buildUrl($this->baseUrl, '/providers/mobile/claim/socket', [ 'mobile_claim_ticket' => $res['mobile_claim_ticket'] ]);
 
 		return preg_replace('#^http#', 'ws', $httpUrl);
 	}

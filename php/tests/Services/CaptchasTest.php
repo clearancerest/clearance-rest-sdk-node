@@ -26,7 +26,7 @@ final class CaptchasTest extends TestCase
 
 		$out = $this->clientWith($recorder)->captchas->resolve(
 			task: [ 'type' => 'AntiTurnstileTaskProxyLess', 'websiteKey' => '0x4AAA' ],
-			provider: 'capsolver',
+			captchaProvider: 'capsolver',
 		);
 
 		$this->assertSame('tok-1', Captchas::solutionValue($out));
@@ -35,7 +35,7 @@ final class CaptchasTest extends TestCase
 		$this->assertSame('POST', $request->getMethod());
 		$this->assertSame('/captchas/resolve', $request->getUri()->getPath());
 		$body = json_decode((string) $request->getBody(), true);
-		$this->assertSame('capsolver', $body['provider']);
+		$this->assertSame('capsolver', $body['captcha_provider']);
 		$this->assertSame('AntiTurnstileTaskProxyLess', $body['task']['type']);
 	}
 
@@ -74,7 +74,7 @@ final class CaptchasTest extends TestCase
 		]);
 
 		try {
-			$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], provider: '2captcha');
+			$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], captchaProvider: '2captcha');
 			$this->fail('exception bekleniyordu');
 		} catch (ChallengeProviderException $e) {
 			$this->assertSame('2captcha', $e->getProvider());
@@ -89,7 +89,7 @@ final class CaptchasTest extends TestCase
 		]);
 
 		try {
-			$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], provider: 'nonecap');
+			$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], captchaProvider: 'nonecap');
 			$this->fail('exception bekleniyordu');
 		} catch (ChallengeProviderException $e) {
 			$this->assertSame('nonecap', $e->getProvider());
@@ -104,7 +104,7 @@ final class CaptchasTest extends TestCase
 		]);
 
 		$this->expectException(ChallengeTimeoutException::class);
-		$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], provider: 'nonecap-browser');
+		$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], captchaProvider: 'nonecap-browser');
 	}
 
 	public function testTerminalStatusWithoutSolutionThrowsChallengeNoResultException(): void
@@ -114,6 +114,6 @@ final class CaptchasTest extends TestCase
 		]);
 
 		$this->expectException(ChallengeNoResultException::class);
-		$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], provider: 'nonecap');
+		$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], captchaProvider: 'nonecap');
 	}
 }

@@ -83,19 +83,19 @@ final class Captchas
 	 *   `ChallengeNoResultException`  — yanıt geldi ama token/solution yok
 	 *
 	 * @param array<string, mixed> $task sağlayıcıya iletilecek task (Zorunlu)
-	 * @param string $provider 'capsolver' | '2captcha' | 'nonecap' | 'nonecap-browser'
+	 * @param string $captchaProvider 'capsolver' | '2captcha' | 'nonecap' | 'nonecap-browser'
 	 * @return array<string, mixed>
 	 */
-	public function resolve(array $task, string $provider = 'capsolver', ?int $timeout = null): array
+	public function resolve(array $task, string $captchaProvider = 'capsolver', ?int $timeout = null): array
 	{
 		$url = Transport::buildUrl($this->baseUrl, '/resolve');
 
 		return $this->transport->send($url, [
 			'method' => 'POST',
-			'body' => [ 'task' => $task, 'provider' => $provider ],
+			'body' => [ 'task' => $task, 'captcha_provider' => $captchaProvider ],
 			'timeout' => $timeout,
 			'service' => 'captchas',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'captcha_provider' => $captchaProvider ],
 			'rules' => [
 				[ static fn ($d) => is_array($d) && ($d['status'] ?? null) === 'timeout', CaptchaTimeoutException::class ],
 				[ self::isProviderError(...), CaptchaProviderException::class ],

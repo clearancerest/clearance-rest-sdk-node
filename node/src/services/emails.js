@@ -7,16 +7,16 @@ const KNOWN_PROVIDERS = [ 'gmail', 'outlook' ];
 
 function requireProvider(provider) {
 	if (!KNOWN_PROVIDERS.includes(provider)) {
-		throw new ChallengeRequestError(`provider 'gmail' ya da 'outlook' olmalıdır, alınan: ${provider}`, {
+		throw new ChallengeRequestError(`emailProvider 'gmail' ya da 'outlook' olmalıdır, alınan: ${provider}`, {
 			service: 'emails',
 		});
 	}
 	return provider;
 }
 
-// Çağıranın label'ları önce; `op` (+ `provider`) en sonda — SDK bunları korur.
+// Çağıranın label'ları önce; `op` (+ `email_provider`) en sonda — SDK bunları korur.
 function labelsFor(op, options, provider) {
-	return { ...options.labels, op, provider };
+	return { ...options.labels, op, email_provider: provider };
 }
 
 /**
@@ -86,13 +86,13 @@ async function wait(options = {}) {
 }
 
 /**
- * `/{provider}/oauth/start`'ı sunucu-sunucu çağırır ve kullanıcının tarayıcısının
+ * `/{email_provider}/oauth/start`'ı sunucu-sunucu çağırır ve kullanıcının tarayıcısının
  * yönlendirileceği consent URL'ini döner. `client_state` opaktır — callback'te
  * (hem front-channel query'de hem de `oauthResult`'ın gövdesinde) aynen geri gelir;
  * çağıran bunu hangi oturuma/kullanıcıya ait olduğunu doğrulamak için kullanabilir.
  *
  * @param {object} options
- * @param {string} options.provider - `gmail` ya da `outlook` (Zorunlu)
+ * @param {string} options.emailProvider - `gmail` ya da `outlook` (Zorunlu)
  * @param {string} options.returnUrl - OAuth tamamlandığında dönülecek URL (veya return_url) (Zorunlu)
  * @param {string} options.clientState - opak durum değeri (veya client_state) (Zorunlu)
  * @param {number} [options.timeout]
@@ -101,7 +101,7 @@ async function wait(options = {}) {
  * @returns {Promise<any>}
  */
 async function oauthStart(options = {}) {
-	const provider = requireProvider(options.provider);
+	const provider = requireProvider(options.emailProvider);
 
 	const params = {};
 	const returnUrl = options.returnUrl ?? options.return_url;
@@ -115,17 +115,17 @@ async function oauthStart(options = {}) {
 		signal: options.signal,
 		service: 'emails',
 		labels: labelsFor('emails.oauth_start', options, provider),
-		meta: { provider },
+		meta: { email_provider: provider },
 	});
 }
 
 /**
- * `/{provider}/oauth/callback`'ten sonra üretilen tek kullanımlık `token`'ı
+ * `/{email_provider}/oauth/callback`'ten sonra üretilen tek kullanımlık `token`'ı
  * sunucu-sunucu teyit eder. Token ilk okunuşta silinir — bir callback isteği
  * başına yalnızca bir kez çağrılmalıdır.
  *
  * @param {object} options
- * @param {string} options.provider - `gmail` ya da `outlook` (Zorunlu)
+ * @param {string} options.emailProvider - `gmail` ya da `outlook` (Zorunlu)
  * @param {string} options.token - `oauth/callback`'in ürettiği tek kullanımlık token (Zorunlu)
  * @param {number} [options.timeout]
  * @param {AbortSignal} [options.signal]
@@ -133,7 +133,7 @@ async function oauthStart(options = {}) {
  * @returns {Promise<any>}
  */
 async function oauthResult(options = {}) {
-	const provider = requireProvider(options.provider);
+	const provider = requireProvider(options.emailProvider);
 	if (!options.token) {
 		throw new ChallengeRequestError('token parametresi zorunludur.', { service: 'emails' });
 	}
@@ -144,23 +144,23 @@ async function oauthResult(options = {}) {
 		signal: options.signal,
 		service: 'emails',
 		labels: labelsFor('emails.oauth_result', options, provider),
-		meta: { provider },
+		meta: { email_provider: provider },
 	});
 }
 
 /**
- * Bu tenant için bağlı tüm hesapları (`provider`'a göre gmail veya outlook)
- * listeler (`GET /{provider}/accounts`). Token'lar asla dönmez.
+ * Bu tenant için bağlı tüm hesapları (`emailProvider`'a göre gmail veya outlook)
+ * listeler (`GET /{email_provider}/accounts`). Token'lar asla dönmez.
  *
  * @param {object} options
- * @param {string} options.provider - `gmail` ya da `outlook` (Zorunlu)
+ * @param {string} options.emailProvider - `gmail` ya da `outlook` (Zorunlu)
  * @param {number} [options.timeout]
  * @param {AbortSignal} [options.signal]
  * @param {Record<string, any>} [options.labels]
  * @returns {Promise<any>}
  */
 async function accounts(options = {}) {
-	const provider = requireProvider(options.provider);
+	const provider = requireProvider(options.emailProvider);
 
 	return sendRequest(buildUrl(config.emailsUrl, `/${provider}/accounts`), {
 		method: 'GET',
@@ -168,18 +168,18 @@ async function accounts(options = {}) {
 		signal: options.signal,
 		service: 'emails',
 		labels: labelsFor('emails.accounts', options, provider),
-		meta: { provider },
+		meta: { email_provider: provider },
 	});
 }
 
 /**
  * Bir hesabın watch/subscription'ını durdurur ve kaydını siler
- * (`POST /{provider}/accounts/disconnect`). Hesap zaten bağlı değilse servis
+ * (`POST /{email_provider}/accounts/disconnect`). Hesap zaten bağlı değilse servis
  * `404` döner — bu durumda `ChallengeRequestError` fırlar (`getStatus() === 404`
  * ile ayırt edilebilir, bkz. README "Hatalar").
  *
  * @param {object} options
- * @param {string} options.provider - `gmail` ya da `outlook` (Zorunlu)
+ * @param {string} options.emailProvider - `gmail` ya da `outlook` (Zorunlu)
  * @param {string} options.email - bağlantısı kesilecek hesabın adresi (Zorunlu)
  * @param {number} [options.timeout]
  * @param {AbortSignal} [options.signal]
@@ -187,7 +187,7 @@ async function accounts(options = {}) {
  * @returns {Promise<any>}
  */
 async function disconnect(options = {}) {
-	const provider = requireProvider(options.provider);
+	const provider = requireProvider(options.emailProvider);
 	if (!options.email) {
 		throw new ChallengeRequestError('email parametresi zorunludur.', { service: 'emails' });
 	}
@@ -199,7 +199,7 @@ async function disconnect(options = {}) {
 		signal: options.signal,
 		service: 'emails',
 		labels: labelsFor('emails.disconnect', options, provider),
-		meta: { provider },
+		meta: { email_provider: provider },
 	});
 }
 

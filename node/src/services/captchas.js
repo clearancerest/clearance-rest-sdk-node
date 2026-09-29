@@ -47,11 +47,11 @@ function isProviderError(d) {
  *
  * @param {object} options
  * @param {object} options.task - sağlayıcıya iletilecek task (zorunlu)
- * @param {string} [options.provider='capsolver']
+ * @param {string} [options.captchaProvider='capsolver']
  * @param {number} [options.timeout]
  * @param {AbortSignal} [options.signal]
  * @param {Record<string, any>} [options.labels] - inspector'a taşınacak ek facet
- *   label'ları (ör. `{ account_id, mission_code }`). SDK'nın kendi `op`/`provider`
+ *   label'ları (ör. `{ account_id, mission_code }`). SDK'nın kendi `op`/`captcha_provider`
  *   label'larını EZEMEZ; `with_labels(...)` bağlamıyla da birleşir (bkz. README "Labels").
  * @returns {Promise<any>}
  */
@@ -60,23 +60,23 @@ async function resolve(options = {}) {
 		throw new ChallengeRequestError('task alanı zorunludur ve bir nesne olmalıdır.', { service: 'captchas' });
 	}
 
-	const provider = options.provider || 'capsolver';
+	const provider = options.captchaProvider || 'capsolver';
 	const url = buildUrl(config.captchasUrl, '/resolve');
 	const body = { task: options.task };
-	if (options.provider) body.provider = options.provider;
+	if (options.captchaProvider) body.captcha_provider = options.captchaProvider;
 
 	// Sınıflandırma motora devredildi (bkz. @sqaft/reverse-client "Rule kontratı"): kural
 	// eşleşince motor `settled` yayılmadan ÖNCE tipli hatayı fırlatır, aynı `request_id`'ye
-	// `phase: 'domain'` bir event bağlar. `provider` gövdede olmadığı için `meta` ile geçilir.
+	// `phase: 'domain'` bir event bağlar. `captcha_provider` gövdede olmadığı için `meta` ile geçilir.
 	const data = await sendRequest(url, {
 		method: 'POST',
 		body,
 		timeout: options.timeout,
 		signal: options.signal,
 		service: 'captchas',
-		// Çağıranın label'ları önce; `op`/`provider` en sonda — SDK bunları koruyor.
-		labels: { ...options.labels, op: 'captchas.resolve', provider },
-		meta: { provider },
+		// Çağıranın label'ları önce; `op`/`captcha_provider` en sonda — SDK bunları koruyor.
+		labels: { ...options.labels, op: 'captchas.resolve', captcha_provider: provider },
+		meta: { captcha_provider: provider },
 		rules: [
 			[ d => d && d.status === 'timeout', CaptchaTimeoutError ],
 			[ isProviderError, CaptchaProviderError ],

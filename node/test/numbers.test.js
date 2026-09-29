@@ -47,7 +47,7 @@ test('rent: POST /providers/herosms/rent, body snake_case + X-API-Key', async ()
 		req.on('end', () => {
 			seen = { method: req.method, url: req.url, headers: req.headers, body: JSON.parse(raw || '{}') };
 			res.writeHead(200, { 'content-type': 'application/json' });
-			res.end(JSON.stringify({ success: true, number: { sid: 'abc', provider: 'herosms', phoneNumber: '+62999' } }));
+			res.end(JSON.stringify({ success: true, number: { sid: 'abc', number_provider: 'herosms', phoneNumber: '+62999' } }));
 		});
 	});
 	try {
@@ -96,12 +96,12 @@ test('list: GET /list?sync=true', async () => {
 	const srv = await listen((req, res) => {
 		seen = req.url;
 		res.writeHead(200, { 'content-type': 'application/json' });
-		res.end(JSON.stringify({ success: true, numbers: [{ sid: 'a', provider: 'herosms' }] }));
+		res.end(JSON.stringify({ success: true, numbers: [{ sid: 'a', number_provider: 'herosms' }] }));
 	});
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
 		const out = await sdk.numbers.list({ sync: true, timeout: 5000 });
-		assert.equal(out.numbers[0].provider, 'herosms');
+		assert.equal(out.numbers[0].number_provider, 'herosms');
 		assert.equal(seen, '/list?sync=true');
 	} finally {
 		await srv.close();
@@ -145,7 +145,7 @@ test('rentCheapest: stok kontrolünden sonra maxPrice VERMEDEN rent() çağırı
 			}
 
 			res.writeHead(200, { 'content-type': 'application/json' });
-			res.end(JSON.stringify({ success: true, number: { sid: 'abc', provider: 'herosms', phoneNumber: '+62999' } }));
+			res.end(JSON.stringify({ success: true, number: { sid: 'abc', number_provider: 'herosms', phoneNumber: '+62999' } }));
 		});
 	});
 	try {
@@ -275,7 +275,7 @@ test('claimToken: POST /providers/mobile/claim/rest?preview=true { label }', asy
 	}
 });
 
-test('claimSocketUrl: POST /providers/mobile/claim/ticket ile bilet alır, URL yalnızca ticket taşır', async () => {
+test('claimSocketUrl: POST /providers/mobile/claim/ticket ile bilet alır, URL yalnızca mobile_claim_ticket taşır', async () => {
 	let seen;
 	const srv = await listen((req, res) => {
 		let raw = '';
@@ -283,7 +283,7 @@ test('claimSocketUrl: POST /providers/mobile/claim/ticket ile bilet alır, URL y
 		req.on('end', () => {
 			seen = { method: req.method, url: req.url, headers: req.headers, body: JSON.parse(raw || '{}') };
 			res.writeHead(200, { 'content-type': 'application/json' });
-			res.end(JSON.stringify({ success: true, ticket: 'cst_abc', expires_at: 1, ttl_ms: 60000 }));
+			res.end(JSON.stringify({ success: true, mobile_claim_ticket: 'cst_abc', expires_at: 1, ttl_ms: 60000 }));
 		});
 	});
 	try {
@@ -294,7 +294,7 @@ test('claimSocketUrl: POST /providers/mobile/claim/ticket ile bilet alır, URL y
 		assert.equal(seen.url, '/providers/mobile/claim/ticket');
 		assert.equal(seen.headers['x-api-key'], 'k');
 		assert.deepEqual(seen.body, { label: 'agency-1' });
-		assert.equal(url, `${srv.url.replace(/^http/, 'ws')}/providers/mobile/claim/socket?ticket=cst_abc`);
+		assert.equal(url, `${srv.url.replace(/^http/, 'ws')}/providers/mobile/claim/socket?mobile_claim_ticket=cst_abc`);
 		assert.ok(!url.includes('api_key'), 'URL API anahtarını taşımamalı');
 	} finally {
 		await srv.close();

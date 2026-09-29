@@ -73,23 +73,23 @@ async function wait(options = {}) {
 // OperationFailedError, HTTP hata -> HttpError. Bu yüzden burada `rules`
 // verilmez (varsayılan: [ [ () => true, 'ok' ] ]).
 
-// Çağıranın label'ları önce; `op` (+ varsa `provider`) en sonda — SDK bunları
+// Çağıranın label'ları önce; `op` (+ varsa `number_provider`) en sonda — SDK bunları
 // koruyor, çağıran ezemez (captchas.resolve ile aynı desen).
 function labelsFor(op, options, provider) {
 	const labels = { ...options.labels, op };
-	if (provider) labels.provider = provider;
+	if (provider) labels.number_provider = provider;
 	return labels;
 }
 
 /**
- * Bir veya birden fazla numara kiralar (`POST /providers/{provider}/rent`).
+ * Bir veya birden fazla numara kiralar (`POST /providers/{number_provider}/rent`).
  *
  * Twilio ile herosms'in kiralama parametreleri farklıdır — bu metot herosms'e
- * göre şekillenir (varsayılan `provider: 'herosms'`). Twilio için
- * `{ provider: 'twilio', phoneNumbers: [...] }` geçilebilir.
+ * göre şekillenir (varsayılan `numberProvider: 'herosms'`). Twilio için
+ * `{ numberProvider: 'twilio', phoneNumbers: [...] }` geçilebilir.
  *
  * @param {object} options
- * @param {string} [options.provider='herosms']
+ * @param {string} [options.numberProvider='herosms']
  * @param {string} [options.service] - herosms servis kodu (ör. 'afp' = VFS Global) (herosms'te zorunlu)
  * @param {number|string} [options.country] - herosms sayısal ülke id'si (herosms'te zorunlu)
  * @param {number} [options.quantity] - kaç numara (1-20); verilirse yanıt her zaman `numbers[]`
@@ -103,7 +103,7 @@ function labelsFor(op, options, provider) {
  * @returns {Promise<any>}
  */
 async function rent(options = {}) {
-	const provider = options.provider || 'herosms';
+	const provider = options.numberProvider || 'herosms';
 	const body = {};
 
 	if (options.service !== undefined) body.service = options.service;
@@ -137,7 +137,7 @@ async function rent(options = {}) {
 		signal: options.signal,
 		service: 'numbers',
 		labels: labelsFor('numbers.rent', options, provider),
-		meta: { provider },
+		meta: { number_provider: provider },
 	});
 }
 
@@ -169,7 +169,7 @@ async function release(options = {}) {
 
 /**
  * Projeye ait tüm numaraları listeler (`GET /list`). Her satırda
- * `provider` alanı vardır (`twilio` / `mobile` / `herosms`).
+ * `number_provider` alanı vardır (`twilio` / `mobile` / `herosms`).
  *
  * @param {object} [options]
  * @param {boolean} [options.sync=false] - `true` ise önce Twilio + Hero SMS ile uzlaşır (yazma yan etkisi)
@@ -192,21 +192,21 @@ async function list(options = {}) {
 
 /**
  * Provider'ın desteklediği ülkeleri listeler
- * (`GET /providers/{provider}/countries`).
+ * (`GET /providers/{number_provider}/countries`).
  *
  * @param {object} [options]
- * @param {string} [options.provider='herosms']
+ * @param {string} [options.numberProvider='herosms']
  * @returns {Promise<any>}
  */
 async function countries(options = {}) {
-	const provider = options.provider || 'herosms';
+	const provider = options.numberProvider || 'herosms';
 	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/countries`), {
 		method: 'GET',
 		timeout: options.timeout,
 		signal: options.signal,
 		service: 'numbers',
 		labels: labelsFor('numbers.countries', options, provider),
-		meta: { provider },
+		meta: { number_provider: provider },
 	});
 }
 
@@ -218,7 +218,7 @@ async function countries(options = {}) {
  * @returns {Promise<any>}
  */
 async function services(options = {}) {
-	const provider = options.provider || 'herosms';
+	const provider = options.numberProvider || 'herosms';
 	const params = {};
 	if (options.country !== undefined) params.country = options.country;
 	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/services`, params), {
@@ -227,7 +227,7 @@ async function services(options = {}) {
 		signal: options.signal,
 		service: 'numbers',
 		labels: labelsFor('numbers.services', options, provider),
-		meta: { provider },
+		meta: { number_provider: provider },
 	});
 }
 
@@ -240,7 +240,7 @@ async function services(options = {}) {
  * @returns {Promise<any>}
  */
 async function prices(options = {}) {
-	const provider = options.provider || 'herosms';
+	const provider = options.numberProvider || 'herosms';
 	if (options.country === undefined || options.country === null || options.country === '') {
 		throw new ChallengeRequestError('country parametresi zorunludur.', { service: 'numbers' });
 	}
@@ -253,7 +253,7 @@ async function prices(options = {}) {
 		signal: options.signal,
 		service: 'numbers',
 		labels: labelsFor('numbers.prices', options, provider),
-		meta: { provider },
+		meta: { number_provider: provider },
 	});
 }
 
@@ -289,21 +289,21 @@ async function availables(options = {}) {
 		signal: options.signal,
 		service: 'numbers',
 		labels: labelsFor('numbers.availables', options, 'twilio'),
-		meta: { provider: 'twilio' },
+		meta: { number_provider: 'twilio' },
 	});
 }
 
 /**
  * Provider'a göre ülke başına operatör listesini döner
- * (`GET /providers/{provider}/operators`, bugün yalnızca herosms destekler).
+ * (`GET /providers/{number_provider}/operators`, bugün yalnızca herosms destekler).
  *
  * @param {object} [options]
- * @param {string} [options.provider='herosms']
+ * @param {string} [options.numberProvider='herosms']
  * @param {number|string} [options.country] - o ülkeyle sınırla
  * @returns {Promise<any>}
  */
 async function operators(options = {}) {
-	const provider = options.provider || 'herosms';
+	const provider = options.numberProvider || 'herosms';
 	const params = {};
 	if (options.country !== undefined) params.country = options.country;
 	return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/operators`, params), {
@@ -312,16 +312,16 @@ async function operators(options = {}) {
 		signal: options.signal,
 		service: 'numbers',
 		labels: labelsFor('numbers.operators', options, provider),
-		meta: { provider },
+		meta: { number_provider: provider },
 	});
 }
 
 /**
  * Hero SMS'ten SMS'in tekrar gönderilmesini ister
- * (`POST /providers/{provider}/resend`, bugün yalnızca herosms destekler).
+ * (`POST /providers/{number_provider}/resend`, bugün yalnızca herosms destekler).
  *
  * @param {object} options
- * @param {string} [options.provider='herosms']
+ * @param {string} [options.numberProvider='herosms']
  * @param {string} options.sid - numaranın `numbers.id`'si (`/numbers/list` cevabındaki `sid`) (Zorunlu)
  * @param {number} [options.timeout]
  * @param {AbortSignal} [options.signal]
@@ -329,7 +329,7 @@ async function operators(options = {}) {
  * @returns {Promise<any>}
  */
 async function resend(options = {}) {
-	const provider = options.provider || 'herosms';
+	const provider = options.numberProvider || 'herosms';
 	if (!options.sid) {
 		throw new ChallengeRequestError('sid parametresi zorunludur.', { service: 'numbers' });
 	}
@@ -340,7 +340,7 @@ async function resend(options = {}) {
 		signal: options.signal,
 		service: 'numbers',
 		labels: labelsFor('numbers.resend', options, provider),
-		meta: { provider },
+		meta: { number_provider: provider },
 	});
 }
 
@@ -371,7 +371,7 @@ async function claimToken(options = {}) {
 		signal: options.signal,
 		service: 'numbers',
 		labels: labelsFor('numbers.claim_token', options, 'mobile'),
-		meta: { provider: 'mobile' },
+		meta: { number_provider: 'mobile' },
 	});
 }
 
@@ -400,11 +400,11 @@ async function claimSocketUrl(options = {}) {
 		timeout: options.timeout,
 		signal: options.signal,
 		service: 'numbers',
-		labels: labelsFor('numbers.claim_ticket', options, 'mobile'),
-		meta: { provider: 'mobile' },
+		labels: labelsFor('numbers.mobile_claim_ticket', options, 'mobile'),
+		meta: { number_provider: 'mobile' },
 	});
 
-	const httpUrl = buildUrl(config.numbersUrl, '/providers/mobile/claim/socket', { ticket: res.ticket });
+	const httpUrl = buildUrl(config.numbersUrl, '/providers/mobile/claim/socket', { mobile_claim_ticket: res.mobile_claim_ticket });
 	return httpUrl.replace(/^http/, 'ws');
 }
 
@@ -433,7 +433,7 @@ function downloadApkUrl() {
  * icat etmesine gerek yok; `maxPrice` atlanınca worker devreye girer.
  *
  * @param {object} options
- * @param {string} [options.provider='herosms']
+ * @param {string} [options.numberProvider='herosms']
  * @param {string} options.service - herosms servis kodu (ör. 'afp' = VFS Global) (Zorunlu)
  * @param {number|string} options.country - herosms sayısal ülke id'si (Zorunlu)
  * @param {string} [options.operator] - operatör filtresi (rent()'e geçirilir)
@@ -444,14 +444,14 @@ function downloadApkUrl() {
  * @returns {Promise<any>} rent()'in döndürdüğü ile aynı şekil (`{ success, number }`)
  */
 async function rentCheapest(options = {}) {
-	const provider = options.provider || 'herosms';
+	const provider = options.numberProvider || 'herosms';
 
 	// İki alt çağrı da kendi gerçek `op` etiketini taşır (numbers.prices /
 	// numbers.rent) — burada yalnızca ikisini birbirine bağlayan bir iz eklenir.
 	const labels = { ...options.labels, via: 'numbers.rent_cheapest' };
 
 	const { prices: price } = await prices({
-		provider,
+		numberProvider: provider,
 		country: options.country,
 		service: options.service,
 		timeout: options.timeout,
@@ -467,7 +467,7 @@ async function rentCheapest(options = {}) {
 	}
 
 	return rent({
-		provider,
+		numberProvider: provider,
 		service: options.service,
 		country: options.country,
 		operator: options.operator,

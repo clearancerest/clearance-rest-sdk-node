@@ -44,7 +44,7 @@ final class CaptchaProviderException extends ChallengeProviderException
 			"nonecap status: {$status}",
 			service: 'captchas',
 			data: $body,
-			provider: $meta['provider'] ?? null,
+			provider: $meta['captcha_provider'] ?? null,
 			providerCode: $status,
 		);
 	}

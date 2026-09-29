@@ -53,7 +53,7 @@ test('captchas.resolve: 2captcha code:ERROR_ → ChallengeProviderError', async 
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
 		await assert.rejects(
-			() => sdk.captchas.resolve({ provider: '2captcha', task: { type: 'ImageToTextTask', body: 'x' } }),
+			() => sdk.captchas.resolve({ captchaProvider: '2captcha', task: { type: 'ImageToTextTask', body: 'x' } }),
 			(e) => e instanceof sdk.ChallengeProviderError && e.provider === '2captcha' && e.providerCode === 'ERROR_CAPTCHA_UNSOLVABLE',
 		);
 	} finally { await srv.close(); }
@@ -63,7 +63,7 @@ test('captchas.resolve: 2captcha başarı → .value = code', async () => {
 	const srv = await listen((_r, res) => json(res, { jobId: 'j1', id: '99', code: 'abc123' }));
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
-		const out = await sdk.captchas.resolve({ provider: '2captcha', task: { type: 'ImageToTextTask', body: 'x' } });
+		const out = await sdk.captchas.resolve({ captchaProvider: '2captcha', task: { type: 'ImageToTextTask', body: 'x' } });
 		assert.equal(out.value, 'abc123');
 	} finally { await srv.close(); }
 });
@@ -73,7 +73,7 @@ test('captchas.resolve: capsolver errorId → ChallengeProviderError', async () 
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
 		await assert.rejects(
-			() => sdk.captchas.resolve({ provider: 'capsolver', task: { type: 'AntiTurnstileTaskProxyLess' } }),
+			() => sdk.captchas.resolve({ captchaProvider: 'capsolver', task: { type: 'AntiTurnstileTaskProxyLess' } }),
 			(e) => e instanceof sdk.ChallengeProviderError && e.providerCode === 'ERROR_KEY_DENIED_ACCESS',
 		);
 	} finally { await srv.close(); }
@@ -84,7 +84,7 @@ test('captchas.resolve: nonecap status:timeout → ChallengeTimeoutError', async
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
 		await assert.rejects(
-			() => sdk.captchas.resolve({ provider: 'nonecap-browser', task: { sitekey: 's', url: 'u' } }),
+			() => sdk.captchas.resolve({ captchaProvider: 'nonecap-browser', task: { sitekey: 's', url: 'u' } }),
 			(e) => e instanceof sdk.ChallengeTimeoutError && e.jobId === 'j2',
 		);
 	} finally { await srv.close(); }
@@ -94,7 +94,7 @@ test('captchas.resolve: başarı → .value normalize (turnstile)', async () => 
 	const srv = await listen((_r, res) => json(res, { solution: { token: 'TS_TOKEN' } }));
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
-		const out = await sdk.captchas.resolve({ provider: 'capsolver', task: { type: 'x' } });
+		const out = await sdk.captchas.resolve({ captchaProvider: 'capsolver', task: { type: 'x' } });
 		assert.equal(out.value, 'TS_TOKEN');
 		assert.equal(JSON.stringify(out).includes('value'), false, 'value enumerable olmamalı');
 	} finally { await srv.close(); }
@@ -104,7 +104,7 @@ test('captchas.resolve: başarı → .value normalize (nonecap üst-seviye token
 	const srv = await listen((_r, res) => json(res, { token: 'NC_TOKEN', status: 'solved' }));
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
-		const out = await sdk.captchas.resolve({ provider: 'nonecap-browser', task: { sitekey: 's', url: 'u' } });
+		const out = await sdk.captchas.resolve({ captchaProvider: 'nonecap-browser', task: { sitekey: 's', url: 'u' } });
 		assert.equal(out.value, 'NC_TOKEN');
 	} finally { await srv.close(); }
 });

@@ -16,13 +16,13 @@ final class Emails
 	) {
 	}
 
-	private function requireProvider(string $provider): string
+	private function requireProvider(string $emailProvider): string
 	{
-		if (!in_array($provider, self::KNOWN_PROVIDERS, true)) {
-			throw new ChallengeRequestException("provider 'gmail' ya da 'outlook' olmalıdır, alınan: {$provider}", service: 'emails');
+		if (!in_array($emailProvider, self::KNOWN_PROVIDERS, true)) {
+			throw new ChallengeRequestException("emailProvider 'gmail' ya da 'outlook' olmalıdır, alınan: {$emailProvider}", service: 'emails');
 		}
 
-		return $provider;
+		return $emailProvider;
 	}
 
 	/**
@@ -75,21 +75,21 @@ final class Emails
 	}
 
 	/**
-	 * `/{provider}/oauth/start`'ı sunucu-sunucu çağırır ve kullanıcının tarayıcısının
+	 * `/{email_provider}/oauth/start`'ı sunucu-sunucu çağırır ve kullanıcının tarayıcısının
 	 * yönlendirileceği consent URL'ini döner. `clientState` opaktır — callback'te
 	 * (hem front-channel query'de hem de `oauthResult`'ın gövdesinde) aynen geri gelir;
 	 * çağıran bunu hangi oturuma/kullanıcıya ait olduğunu doğrulamak için kullanabilir.
 	 *
-	 * @param string $provider 'gmail' | 'outlook' (Zorunlu)
+	 * @param string $emailProvider 'gmail' | 'outlook' (Zorunlu)
 	 * @param string $returnUrl OAuth tamamlandığında dönülecek URL (Zorunlu)
 	 * @param string $clientState opak durum değeri (Zorunlu)
 	 * @return array<string, mixed>
 	 */
-	public function oauthStart(string $provider, string $returnUrl, string $clientState, ?int $timeout = null): array
+	public function oauthStart(string $emailProvider, string $returnUrl, string $clientState, ?int $timeout = null): array
 	{
-		$provider = $this->requireProvider($provider);
+		$emailProvider = $this->requireProvider($emailProvider);
 
-		$url = Transport::buildUrl($this->baseUrl, "/{$provider}/oauth/start", [
+		$url = Transport::buildUrl($this->baseUrl, "/{$emailProvider}/oauth/start", [
 			'return_url' => $returnUrl,
 			'client_state' => $clientState,
 		]);
@@ -98,76 +98,76 @@ final class Emails
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'emails',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'email_provider' => $emailProvider ],
 		]);
 	}
 
 	/**
-	 * `/{provider}/oauth/callback`'ten sonra üretilen tek kullanımlık `token`'ı
+	 * `/{email_provider}/oauth/callback`'ten sonra üretilen tek kullanımlık `token`'ı
 	 * sunucu-sunucu teyit eder. Token ilk okunuşta silinir — bir callback isteği
 	 * başına yalnızca bir kez çağrılmalıdır.
 	 *
-	 * @param string $provider 'gmail' | 'outlook' (Zorunlu)
+	 * @param string $emailProvider 'gmail' | 'outlook' (Zorunlu)
 	 * @param string $token `oauth/callback`'in ürettiği tek kullanımlık token (Zorunlu)
 	 * @return array<string, mixed>
 	 */
-	public function oauthResult(string $provider, string $token, ?int $timeout = null): array
+	public function oauthResult(string $emailProvider, string $token, ?int $timeout = null): array
 	{
-		$provider = $this->requireProvider($provider);
+		$emailProvider = $this->requireProvider($emailProvider);
 
-		$url = Transport::buildUrl($this->baseUrl, "/{$provider}/oauth/result", [ 'token' => $token ]);
+		$url = Transport::buildUrl($this->baseUrl, "/{$emailProvider}/oauth/result", [ 'token' => $token ]);
 
 		return $this->transport->send($url, [
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'emails',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'email_provider' => $emailProvider ],
 		]);
 	}
 
 	/**
-	 * Bu tenant için bağlı tüm hesapları (`provider`'a göre gmail veya outlook)
-	 * listeler (`GET /{provider}/accounts`). Token'lar asla dönmez.
+	 * Bu tenant için bağlı tüm hesapları (`emailProvider`'a göre gmail veya outlook)
+	 * listeler (`GET /{email_provider}/accounts`). Token'lar asla dönmez.
 	 *
-	 * @param string $provider 'gmail' | 'outlook' (Zorunlu)
+	 * @param string $emailProvider 'gmail' | 'outlook' (Zorunlu)
 	 * @return array<string, mixed>
 	 */
-	public function accounts(string $provider, ?int $timeout = null): array
+	public function accounts(string $emailProvider, ?int $timeout = null): array
 	{
-		$provider = $this->requireProvider($provider);
+		$emailProvider = $this->requireProvider($emailProvider);
 
-		$url = Transport::buildUrl($this->baseUrl, "/{$provider}/accounts");
+		$url = Transport::buildUrl($this->baseUrl, "/{$emailProvider}/accounts");
 
 		return $this->transport->send($url, [
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'emails',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'email_provider' => $emailProvider ],
 		]);
 	}
 
 	/**
 	 * Bir hesabın watch/subscription'ını durdurur ve kaydını siler
-	 * (`POST /{provider}/accounts/disconnect`). Hesap zaten bağlı değilse
+	 * (`POST /{email_provider}/accounts/disconnect`). Hesap zaten bağlı değilse
 	 * servis `404` döner — bu durumda `ChallengeRequestException` fırlar
 	 * (`getStatus() === 404` ile ayırt edilebilir).
 	 *
-	 * @param string $provider 'gmail' | 'outlook' (Zorunlu)
+	 * @param string $emailProvider 'gmail' | 'outlook' (Zorunlu)
 	 * @param string $email bağlantısı kesilecek hesabın adresi (Zorunlu)
 	 * @return array<string, mixed>
 	 */
-	public function disconnect(string $provider, string $email, ?int $timeout = null): array
+	public function disconnect(string $emailProvider, string $email, ?int $timeout = null): array
 	{
-		$provider = $this->requireProvider($provider);
+		$emailProvider = $this->requireProvider($emailProvider);
 
-		$url = Transport::buildUrl($this->baseUrl, "/{$provider}/accounts/disconnect");
+		$url = Transport::buildUrl($this->baseUrl, "/{$emailProvider}/accounts/disconnect");
 
 		return $this->transport->send($url, [
 			'method' => 'POST',
 			'body' => [ 'email' => $email ],
 			'timeout' => $timeout,
 			'service' => 'emails',
-			'meta' => [ 'provider' => $provider ],
+			'meta' => [ 'email_provider' => $emailProvider ],
 		]);
 	}
 }

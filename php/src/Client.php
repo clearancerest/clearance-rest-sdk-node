@@ -13,7 +13,7 @@ use GuzzleHttp\ClientInterface;
  *
  * ```php
  * $client = new Client(apiKey: 'cr_live_test');
- * $client->numbers->countries(provider: 'herosms');
+ * $client->numbers->countries(numberProvider: 'herosms');
  * ```
  *
  * Hiçbir parametre verilmezse `CLEARANCE_REST_API_KEY` ve

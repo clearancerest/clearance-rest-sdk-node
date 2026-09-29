@@ -18,7 +18,7 @@ final class NumbersTest extends TestCase
 	public function testRentSendsSnakeCaseBodyAndApiKeyHeader(): void
 	{
 		$recorder = new RecordingClient([
-			new Response(200, [], json_encode([ 'success' => true, 'number' => [ 'sid' => 'abc', 'provider' => 'herosms' ] ])),
+			new Response(200, [], json_encode([ 'success' => true, 'number' => [ 'sid' => 'abc', 'number_provider' => 'herosms' ] ])),
 		]);
 
 		$out = $this->clientWith($recorder)->numbers->rent(service: 'afp', country: 6, maxPrice: 0.3);
@@ -64,12 +64,12 @@ final class NumbersTest extends TestCase
 	public function testListWithSyncTrue(): void
 	{
 		$recorder = new RecordingClient([
-			new Response(200, [], json_encode([ 'success' => true, 'numbers' => [ [ 'sid' => 'a', 'provider' => 'herosms' ] ] ])),
+			new Response(200, [], json_encode([ 'success' => true, 'numbers' => [ [ 'sid' => 'a', 'number_provider' => 'herosms' ] ] ])),
 		]);
 
 		$out = $this->clientWith($recorder)->numbers->list(sync: true);
 
-		$this->assertSame('herosms', $out['numbers'][0]['provider']);
+		$this->assertSame('herosms', $out['numbers'][0]['number_provider']);
 		$request = $recorder->lastRequest();
 		$this->assertSame('/numbers/list', $request->getUri()->getPath());
 		$this->assertSame('sync=true', $request->getUri()->getQuery());
@@ -93,7 +93,7 @@ final class NumbersTest extends TestCase
 	{
 		$recorder = new RecordingClient([
 			new Response(200, [], json_encode([ 'success' => true, 'prices' => [ 'country' => 6, 'service' => 'afp', 'cost' => 0.3, 'count' => 12, 'physicalCount' => 0 ] ])),
-			new Response(200, [], json_encode([ 'success' => true, 'number' => [ 'sid' => 'abc', 'provider' => 'herosms' ] ])),
+			new Response(200, [], json_encode([ 'success' => true, 'number' => [ 'sid' => 'abc', 'number_provider' => 'herosms' ] ])),
 		]);
 
 		$out = $this->clientWith($recorder)->numbers->rentCheapest(service: 'afp', country: 6);
@@ -180,7 +180,7 @@ final class NumbersTest extends TestCase
 	public function testClaimSocketUrlFetchesTicketAndCarriesOnlyTheTicket(): void
 	{
 		$recorder = new RecordingClient([
-			new Response(200, [], json_encode([ 'success' => true, 'ticket' => 'cst_abc', 'expires_at' => 1, 'ttl_ms' => 60000 ])),
+			new Response(200, [], json_encode([ 'success' => true, 'mobile_claim_ticket' => 'cst_abc', 'expires_at' => 1, 'ttl_ms' => 60000 ])),
 		]);
 		$client = new Client(apiKey: 'cr_live_test', numbersUrl: 'https://api.clearance.rest/numbers', httpClient: $recorder->client);
 
@@ -191,7 +191,7 @@ final class NumbersTest extends TestCase
 		$this->assertSame('/numbers/providers/mobile/claim/ticket', $request->getUri()->getPath());
 		$this->assertSame('cr_live_test', $request->getHeaderLine('X-API-Key'));
 		$this->assertSame([ 'label' => 'agency-1' ], json_decode((string) $request->getBody(), true));
-		$this->assertSame('wss://api.clearance.rest/numbers/providers/mobile/claim/socket?ticket=cst_abc', $url);
+		$this->assertSame('wss://api.clearance.rest/numbers/providers/mobile/claim/socket?mobile_claim_ticket=cst_abc', $url);
 		$this->assertStringNotContainsString('api_key', $url);
 	}
 

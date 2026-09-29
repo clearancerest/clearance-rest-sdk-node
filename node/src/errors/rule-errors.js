@@ -82,7 +82,7 @@ class CaptchaProviderError extends ChallengeProviderError {
 			providerCode = body.code;
 			message = `2captcha: ${body.code}`;
 		} else {
-			provider = meta?.provider ?? null;
+			provider = meta?.captcha_provider ?? null;
 			providerCode = body?.status ?? null;
 			message = `nonecap status: ${body?.status}`;
 		}

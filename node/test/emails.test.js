@@ -37,7 +37,7 @@ test('oauthStart: GET /gmail/oauth/start?return_url=&client_state=', async () =>
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
 		const out = await sdk.emails.oauthStart({
-			provider: 'gmail',
+			emailProvider: 'gmail',
 			returnUrl: 'https://panel.example/callback',
 			clientState: 'state-1',
 			timeout: 5000,
@@ -54,7 +54,7 @@ test('oauthStart: GET /gmail/oauth/start?return_url=&client_state=', async () =>
 test('oauthStart: bilinmeyen provider ChallengeRequestError fırlatır', async () => {
 	const sdk = freshSdk({ INSPECTOR_URL: '' });
 	await assert.rejects(
-		() => sdk.emails.oauthStart({ provider: 'yahoo', returnUrl: 'x', clientState: 'y' }),
+		() => sdk.emails.oauthStart({ emailProvider: 'yahoo', returnUrl: 'x', clientState: 'y' }),
 		(e) => e.name === 'ChallengeRequestError',
 	);
 });
@@ -68,7 +68,7 @@ test('oauthResult: GET /outlook/oauth/result?token=', async () => {
 	});
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
-		const out = await sdk.emails.oauthResult({ provider: 'outlook', token: 'tok-1', timeout: 5000 });
+		const out = await sdk.emails.oauthResult({ emailProvider: 'outlook', token: 'tok-1', timeout: 5000 });
 		assert.equal(out.email, 'a@b.com');
 		assert.equal(seen, '/outlook/oauth/result?token=tok-1');
 	} finally {
@@ -78,7 +78,7 @@ test('oauthResult: GET /outlook/oauth/result?token=', async () => {
 
 test('oauthResult: token zorunludur', async () => {
 	const sdk = freshSdk({ INSPECTOR_URL: '' });
-	await assert.rejects(() => sdk.emails.oauthResult({ provider: 'gmail' }), (e) => e.name === 'ChallengeRequestError');
+	await assert.rejects(() => sdk.emails.oauthResult({ emailProvider: 'gmail' }), (e) => e.name === 'ChallengeRequestError');
 });
 
 test('accounts: GET /gmail/accounts', async () => {
@@ -90,7 +90,7 @@ test('accounts: GET /gmail/accounts', async () => {
 	});
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
-		const out = await sdk.emails.accounts({ provider: 'gmail', timeout: 5000 });
+		const out = await sdk.emails.accounts({ emailProvider: 'gmail', timeout: 5000 });
 		assert.equal(out.accounts[0].email, 'a@b.com');
 		assert.equal(seen, '/gmail/accounts');
 	} finally {
@@ -111,7 +111,7 @@ test('disconnect: POST /gmail/accounts/disconnect { email }', async () => {
 	});
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
-		const out = await sdk.emails.disconnect({ provider: 'gmail', email: 'a@b.com', timeout: 5000 });
+		const out = await sdk.emails.disconnect({ emailProvider: 'gmail', email: 'a@b.com', timeout: 5000 });
 		assert.equal(out.success, true);
 		assert.equal(seen.url, '/gmail/accounts/disconnect');
 		assert.deepEqual(seen.body, { email: 'a@b.com' });
@@ -128,7 +128,7 @@ test('disconnect: hesap bulunamazsa (404) ChallengeRequestError fırlatır, stat
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
 		await assert.rejects(
-			() => sdk.emails.disconnect({ provider: 'gmail', email: 'nope@b.com', timeout: 5000 }),
+			() => sdk.emails.disconnect({ emailProvider: 'gmail', email: 'nope@b.com', timeout: 5000 }),
 			(e) => e.name === 'ChallengeRequestError' && e.status === 404,
 		);
 	} finally {
@@ -138,5 +138,5 @@ test('disconnect: hesap bulunamazsa (404) ChallengeRequestError fırlatır, stat
 
 test('disconnect: email zorunludur', async () => {
 	const sdk = freshSdk({ INSPECTOR_URL: '' });
-	await assert.rejects(() => sdk.emails.disconnect({ provider: 'gmail' }), (e) => e.name === 'ChallengeRequestError');
+	await assert.rejects(() => sdk.emails.disconnect({ emailProvider: 'gmail' }), (e) => e.name === 'ChallengeRequestError');
 });
