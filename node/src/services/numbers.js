@@ -172,7 +172,7 @@ async function release(options = {}) {
  * `number_provider` alanı vardır (`twilio` / `mobile` / `herosms`).
  *
  * @param {object} [options]
- * @param {boolean} [options.sync=false] - `true` ise önce Twilio + Hero SMS ile uzlaşır (yazma yan etkisi)
+ * @param {boolean} [options.sync=false] - `true` ise önce Twilio + Hero SMS ile uzlaşır ve sahipsiz Twilio numaralarını ilk projeye atar (yazma yan etkisi)
  * @param {number} [options.timeout]
  * @param {AbortSignal} [options.signal]
  * @param {Record<string, any>} [options.labels]

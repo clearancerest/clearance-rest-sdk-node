@@ -148,7 +148,7 @@ final class Numbers
 	 * Projeye ait tüm numaraları listeler (`GET /list`). Her satırda
 	 * `number_provider` alanı vardır (`twilio` / `mobile` / `herosms`).
 	 *
-	 * @param bool $sync `true` ise önce Twilio + Hero SMS ile uzlaşır (yazma yan etkisi)
+	 * @param bool $sync `true` ise önce Twilio + Hero SMS ile uzlaşır ve sahipsiz Twilio numaralarını ilk projeye atar (yazma yan etkisi)
 	 * @return array<string, mixed>
 	 */
 	public function list(bool $sync = false, ?int $timeout = null): array
