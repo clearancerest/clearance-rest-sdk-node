@@ -27,26 +27,26 @@ final class TransportTest extends TestCase
 		$this->assertSame('https://api.clearance.rest/numbers/sms/wait?number=%2B14155550100', $url);
 	}
 
-	public function testSendsServiceTimeoutAndProjectKeyHeaders(): void
+	public function testSendsServiceTimeoutAndApiKeyHeaders(): void
 	{
 		$recorder = new RecordingClient([ new Response(200, [], json_encode([ 'success' => true ])) ]);
-		$transport = new Transport($recorder->client, 'example-web');
+		$transport = new Transport($recorder->client, 'cr_live_test');
 
 		$transport->send('https://api.clearance.rest/numbers/list', [ 'timeout' => 5000, 'service' => 'numbers' ]);
 
 		$request = $recorder->lastRequest();
 		$this->assertSame('5000', $request->getHeaderLine('X-Service-Timeout'));
-		$this->assertSame('example-web', $request->getHeaderLine('X-Project-Key'));
+		$this->assertSame('cr_live_test', $request->getHeaderLine('X-API-Key'));
 	}
 
-	public function testProjectKeyOmittedWhenNull(): void
+	public function testApiKeyOmittedWhenNull(): void
 	{
 		$recorder = new RecordingClient([ new Response(200, [], json_encode([ 'success' => true ])) ]);
 		$transport = new Transport($recorder->client, null);
 
 		$transport->send('https://api.clearance.rest/numbers/list');
 
-		$this->assertFalse($recorder->lastRequest()->hasHeader('X-Project-Key'));
+		$this->assertFalse($recorder->lastRequest()->hasHeader('X-API-Key'));
 	}
 
 	public function testDefaultTimeoutAppliedWhenNoneGiven(): void

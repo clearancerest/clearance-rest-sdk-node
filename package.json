@@ -1,6 +1,6 @@
 {
   "name": "@clearance-rest/sdk",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "description": "SDK for clearance.rest services (Captchas, Emails, Numbers)",
   "main": "node/src/index.js",
   "files": [

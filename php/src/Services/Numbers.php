@@ -11,7 +11,7 @@ final class Numbers
 	public function __construct(
 		private readonly Transport $transport,
 		private readonly string $baseUrl,
-		private readonly ?string $projectKey,
+		private readonly ?string $apiKey,
 	) {
 	}
 
@@ -366,7 +366,7 @@ final class Numbers
 	/**
 	 * Mobil cihaz eşleştirme WebSocket'inin URL'ini üretir. HTTP isteği yapmaz.
 	 *
-	 * Bu endpoint `X-Project-Key` header'ı DEĞİL, `?project_key=` query parametresi
+	 * Bu endpoint `X-API-Key` header'ı DEĞİL, `?api_key=` query parametresi
 	 * ile doğrulanır (tarayıcı WebSocket'i custom header gönderemez) — bkz.
 	 * clearance-rest-numbers API.md "GET /providers/mobile/claim/socket".
 	 *
@@ -375,7 +375,7 @@ final class Numbers
 	public function claimSocketUrl(?string $label = null): string
 	{
 		$httpUrl = Transport::buildUrl($this->baseUrl, '/providers/mobile/claim/socket', [
-			'project_key' => $this->projectKey,
+			'api_key' => $this->apiKey,
 			'label' => $label,
 		]);
 

@@ -30,7 +30,7 @@ function listen(handler) {
 	});
 }
 
-test('X-Service-Timeout + X-Project-Key header gönderilir', async () => {
+test('X-Service-Timeout + X-API-Key header gönderilir', async () => {
 	let seen;
 	const srv = await listen((req, res) => {
 		seen = req.headers;
@@ -38,17 +38,18 @@ test('X-Service-Timeout + X-Project-Key header gönderilir', async () => {
 		res.end(JSON.stringify({ success: true, code: '123456' }));
 	});
 	try {
-		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, CLEARANCE_REST_PROJECT_KEY: 'test-key', INSPECTOR_URL: '' });
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, CLEARANCE_REST_API_KEY: 'test-key', INSPECTOR_URL: '' });
 		const out = await sdk.numbers.wait({ number: '+1', timeout: 5000 });
 		assert.equal(out.code, '123456');
 		assert.equal(seen['x-service-timeout'], '5000');
-		assert.equal(seen['x-project-key'], 'test-key');
+		assert.equal(seen['x-api-key'], 'test-key');
+		assert.equal(seen['x-project-key'], undefined);
 	} finally {
 		await srv.close();
 	}
 });
 
-test('CLEARANCE_REST_PROJECT_KEY yoksa header eklenmez', async () => {
+test('CLEARANCE_REST_API_KEY yoksa header eklenmez', async () => {
 	let seen;
 	const srv = await listen((req, res) => {
 		seen = req.headers;
@@ -56,9 +57,9 @@ test('CLEARANCE_REST_PROJECT_KEY yoksa header eklenmez', async () => {
 		res.end(JSON.stringify({ success: true }));
 	});
 	try {
-		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, CLEARANCE_REST_PROJECT_KEY: '', INSPECTOR_URL: '' });
+		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, CLEARANCE_REST_API_KEY: '', INSPECTOR_URL: '' });
 		await sdk.emails.wait({ emailAccount: 'x@y.z', timeout: 5000 });
-		assert.equal(seen['x-project-key'], undefined);
+		assert.equal(seen['x-api-key'], undefined);
 	} finally {
 		await srv.close();
 	}

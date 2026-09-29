@@ -1,6 +1,6 @@
 const { getClient } = require('./client');
 const { ChallengeError, ChallengeRequestError, ChallengeTimeoutError } = require('./errors');
-const getProjectKey = require('./auth-config');
+const getApiKey = require('./auth-config');
 
 // Sunucuya X-Service-Timeout verilmezse uygulanan varsayılan üst sınır. SDK ASLA
 // süresiz beklemez — Worker ölse ya da ağ sessizce düşse bile istemci en geç
@@ -55,7 +55,7 @@ function combinedSignal(callerSignal, timeoutMs) {
 }
 
 /**
- * Servis isteklerini yürütür: X-Service-Timeout + X-Project-Key header'ları, zorunlu
+ * Servis isteklerini yürütür: X-Service-Timeout + X-API-Key header'ları, zorunlu
  * istemci-tarafı deadline (AbortSignal) ve motor üzerinden inspector monitoring.
  * Yanıt sınıflandırması motorun `rules`'una devredilir (bkz. TRANSPORT_RULES + servis
  * kuralları); kuraldan fırlayan tipli hata olduğu gibi yukarı gider. Yalnızca ağ /
@@ -95,8 +95,8 @@ async function sendRequest(url, options = {}) {
 	if (body && typeof body === 'object') reqHeaders['content-type'] = 'application/json';
 	reqHeaders['X-Service-Timeout'] = String(serverTimeoutMs);
 
-	const projectKey = getProjectKey();
-	if (projectKey) reqHeaders['X-Project-Key'] = projectKey;
+	const apiKey = getApiKey();
+	if (apiKey) reqHeaders['X-API-Key'] = apiKey;
 
 	// İstemci-tarafı kesin deadline: sunucunun beklemesi + ağ/kapanma payı.
 	const clientDeadlineMs = serverTimeoutMs + GRACE_MS;

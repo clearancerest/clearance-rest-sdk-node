@@ -10,7 +10,7 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\GuzzleException;
 
 /**
- * Servis isteklerini yürütür: `X-Service-Timeout` + `X-Project-Key` header'ları,
+ * Servis isteklerini yürütür: `X-Service-Timeout` + `X-API-Key` header'ları,
  * zorunlu istemci-tarafı deadline ve yanıt sınıflandırması ({@see Outcome}).
  *
  * SDK ASLA süresiz beklemez — servis ölse ya da ağ sessizce düşse bile istemci
@@ -20,7 +20,7 @@ final class Transport
 {
 	public function __construct(
 		private readonly ClientInterface $httpClient,
-		private readonly ?string $projectKey,
+		private readonly ?string $apiKey,
 		private readonly int $defaultTimeoutMs = 120_000,
 		private readonly int $graceMs = 15_000,
 	) {
@@ -74,8 +74,8 @@ final class Transport
 			: $this->defaultTimeoutMs;
 
 		$headers = [ 'X-Service-Timeout' => (string) $serverTimeoutMs ];
-		if ($this->projectKey) {
-			$headers['X-Project-Key'] = $this->projectKey;
+		if ($this->apiKey) {
+			$headers['X-API-Key'] = $this->apiKey;
 		}
 
 		// İstemci-tarafı kesin deadline: sunucunun beklemesi + ağ/kapanma payı.

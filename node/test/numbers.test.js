@@ -39,7 +39,7 @@ function jsonServer(status, body) {
 	});
 }
 
-test('rent: POST /providers/herosms/rent, body snake_case + X-Project-Key', async () => {
+test('rent: POST /providers/herosms/rent, body snake_case + X-API-Key', async () => {
 	let seen;
 	const srv = await listen((req, res) => {
 		let raw = '';
@@ -51,12 +51,12 @@ test('rent: POST /providers/herosms/rent, body snake_case + X-Project-Key', asyn
 		});
 	});
 	try {
-		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, CLEARANCE_REST_PROJECT_KEY: 'k', INSPECTOR_URL: '' });
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, CLEARANCE_REST_API_KEY: 'k', INSPECTOR_URL: '' });
 		const out = await sdk.numbers.rent({ service: 'afp', country: 6, maxPrice: 0.3, timeout: 5000 });
 		assert.equal(out.number.sid, 'abc');
 		assert.equal(seen.method, 'POST');
 		assert.equal(seen.url, '/providers/herosms/rent');
-		assert.equal(seen.headers['x-project-key'], 'k');
+		assert.equal(seen.headers['x-api-key'], 'k');
 		assert.deepEqual(seen.body, { service: 'afp', country: 6, max_price: 0.3 });
 	} finally {
 		await srv.close();
@@ -275,10 +275,10 @@ test('claimToken: POST /providers/mobile/claim/rest?preview=true { label }', asy
 	}
 });
 
-test('claimSocketUrl: http(s) tabanını ws(s)e çevirir, project_key + label taşır, HTTP isteği yapmaz', () => {
-	const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: 'https://api.clearance.rest/numbers', CLEARANCE_REST_PROJECT_KEY: 'k', INSPECTOR_URL: '' });
+test('claimSocketUrl: http(s) tabanını ws(s)e çevirir, api_key + label taşır, HTTP isteği yapmaz', () => {
+	const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: 'https://api.clearance.rest/numbers', CLEARANCE_REST_API_KEY: 'k', INSPECTOR_URL: '' });
 	const url = sdk.numbers.claimSocketUrl({ label: 'agency-1' });
-	assert.equal(url, 'wss://api.clearance.rest/numbers/providers/mobile/claim/socket?project_key=k&label=agency-1');
+	assert.equal(url, 'wss://api.clearance.rest/numbers/providers/mobile/claim/socket?api_key=k&label=agency-1');
 });
 
 test('downloadApkUrl: HTTP isteği yapmadan URL üretir', () => {

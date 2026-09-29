@@ -13,7 +13,7 @@ final class EmailsTest extends TestCase
 {
 	private function clientWith(RecordingClient $recorder): Client
 	{
-		return new Client(projectKey: 'example-web', httpClient: $recorder->client);
+		return new Client(apiKey: 'cr_live_test', httpClient: $recorder->client);
 	}
 
 	public function testWaitSendsQueryParams(): void

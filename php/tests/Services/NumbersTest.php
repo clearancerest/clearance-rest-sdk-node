@@ -10,12 +10,12 @@ use PHPUnit\Framework\TestCase;
 
 final class NumbersTest extends TestCase
 {
-	private function clientWith(RecordingClient $recorder, ?string $projectKey = 'example-web'): Client
+	private function clientWith(RecordingClient $recorder, ?string $apiKey = 'cr_live_test'): Client
 	{
-		return new Client(projectKey: $projectKey, httpClient: $recorder->client);
+		return new Client(apiKey: $apiKey, httpClient: $recorder->client);
 	}
 
-	public function testRentSendsSnakeCaseBodyAndProjectKeyHeader(): void
+	public function testRentSendsSnakeCaseBodyAndApiKeyHeader(): void
 	{
 		$recorder = new RecordingClient([
 			new Response(200, [], json_encode([ 'success' => true, 'number' => [ 'sid' => 'abc', 'provider' => 'herosms' ] ])),
@@ -27,7 +27,7 @@ final class NumbersTest extends TestCase
 		$request = $recorder->lastRequest();
 		$this->assertSame('POST', $request->getMethod());
 		$this->assertSame('/numbers/providers/herosms/rent', $request->getUri()->getPath());
-		$this->assertSame('example-web', $request->getHeaderLine('X-Project-Key'));
+		$this->assertSame('cr_live_test', $request->getHeaderLine('X-API-Key'));
 		$this->assertSame([ 'service' => 'afp', 'country' => 6, 'max_price' => 0.3 ], json_decode((string) $request->getBody(), true));
 	}
 
@@ -177,14 +177,14 @@ final class NumbersTest extends TestCase
 		$this->assertSame([ 'label' => 'agency-1' ], json_decode((string) $request->getBody(), true));
 	}
 
-	public function testClaimSocketUrlConvertsHttpToWsAndCarriesProjectKey(): void
+	public function testClaimSocketUrlConvertsHttpToWsAndCarriesApiKey(): void
 	{
 		$recorder = new RecordingClient([]);
-		$client = new Client(projectKey: 'example-web', numbersUrl: 'https://api.clearance.rest/numbers', httpClient: $recorder->client);
+		$client = new Client(apiKey: 'cr_live_test', numbersUrl: 'https://api.clearance.rest/numbers', httpClient: $recorder->client);
 
 		$url = $client->numbers->claimSocketUrl(label: 'agency-1');
 
-		$this->assertSame('wss://api.clearance.rest/numbers/providers/mobile/claim/socket?project_key=example-web&label=agency-1', $url);
+		$this->assertSame('wss://api.clearance.rest/numbers/providers/mobile/claim/socket?api_key=cr_live_test&label=agency-1', $url);
 		$this->assertCount(0, $recorder->history, 'claimSocketUrl HTTP isteği yapmamalı');
 	}
 

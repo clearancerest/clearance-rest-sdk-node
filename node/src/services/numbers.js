@@ -2,7 +2,7 @@ const config = require('../config');
 const { buildUrl, sendRequest } = require('../utils');
 const { ChallengeRequestError } = require('../errors');
 const { WaitNoCodeError } = require('../errors/rule-errors');
-const getProjectKey = require('../auth-config');
+const getApiKey = require('../auth-config');
 
 /**
  * Belirtilen numaraya SMS gelene kadar senkron olarak bekler.
@@ -379,7 +379,7 @@ async function claimToken(options = {}) {
 /**
  * Mobil cihaz eşleştirme WebSocket'inin URL'ini üretir. HTTP isteği yapmaz.
  *
- * Bu endpoint `X-Project-Key` header'ı DEĞİL, `?project_key=` query parametresi ile
+ * Bu endpoint `X-API-Key` header'ı DEĞİL, `?api_key=` query parametresi ile
  * doğrulanır (tarayıcı WebSocket'i custom header gönderemez) — bkz.
  * clearance-rest-numbers API.md "GET /providers/mobile/claim/socket".
  *
@@ -389,7 +389,7 @@ async function claimToken(options = {}) {
  */
 function claimSocketUrl(options = {}) {
 	const httpUrl = buildUrl(config.numbersUrl, '/providers/mobile/claim/socket', {
-		project_key: getProjectKey(),
+		api_key: getApiKey(),
 		label: options.label,
 	});
 	return httpUrl.replace(/^http/, 'ws');

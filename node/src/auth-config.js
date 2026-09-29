@@ -1,5 +1,4 @@
-// X-Project-Key — üç clearance.rest servisinin ortak proje anahtarı. Set
-// edilmemişse header hiç eklenmez (Worker tarafında CLEARANCE_REST_REQUIRE_AUTH=0
-// ile geçici olarak gevşetilebilir; normalde zorunlu). Tüketici tarafında
-// .env / .env.production'da tanımlı — bkz. o projenin ilgili servisleri.
-module.exports = () => process.env.CLEARANCE_REST_PROJECT_KEY || null;
+// X-API-Key — üç clearance.rest servisinin ortak API anahtarı. Set edilmemişse
+// header hiç eklenmez ve sunucu 401 döner. Tüketici tarafında .env /
+// .env.production'da `CLEARANCE_REST_API_KEY` olarak tanımlanır.
+module.exports = () => process.env.CLEARANCE_REST_API_KEY || null;

@@ -12,11 +12,11 @@ use GuzzleHttp\ClientInterface;
  * clearance.rest servisleri (Captchas, Emails, Numbers) için istemci.
  *
  * ```php
- * $client = new Client(projectKey: 'example-web');
+ * $client = new Client(apiKey: 'cr_live_test');
  * $client->numbers->countries(provider: 'herosms');
  * ```
  *
- * Hiçbir parametre verilmezse `CLEARANCE_REST_PROJECT_KEY` ve
+ * Hiçbir parametre verilmezse `CLEARANCE_REST_API_KEY` ve
  * `CLEARANCE_REST_{CAPTCHAS,EMAILS,NUMBERS}_URL` ortam değişkenlerine düşer
  * (Node SDK'sıyla aynı isimler).
  */
@@ -27,7 +27,7 @@ final class Client
 	public readonly Numbers $numbers;
 
 	/**
-	 * @param string|null $projectKey `X-Project-Key` header'ı olarak gönderilir; verilmezse
+	 * @param string|null $apiKey `X-API-Key` header'ı olarak gönderilir; verilmezse
 	 *   header hiç eklenmez.
 	 * @param string|null $baseUrl her üç servisin varsayılan taban adresi
 	 *   (varsayılan `https://api.clearance.rest`); `{captchas,emails,numbers}Url`
@@ -41,7 +41,7 @@ final class Client
 	 *   yalnızca `Http::get()/post()` gibi kendi metotlarından geçen istekleri görür).
 	 */
 	public function __construct(
-		?string $projectKey = null,
+		?string $apiKey = null,
 		?string $baseUrl = null,
 		?string $captchasUrl = null,
 		?string $emailsUrl = null,
@@ -50,14 +50,14 @@ final class Client
 		int $graceMs = 15_000,
 		?ClientInterface $httpClient = null,
 	) {
-		$projectKey ??= self::env('CLEARANCE_REST_PROJECT_KEY');
+		$apiKey ??= self::env('CLEARANCE_REST_API_KEY');
 		$baseUrl = rtrim($baseUrl ?? self::env('CLEARANCE_REST_URL') ?? 'https://api.clearance.rest', '/');
 
-		$transport = new Transport($httpClient ?? new GuzzleClient(), $projectKey, $timeout, $graceMs);
+		$transport = new Transport($httpClient ?? new GuzzleClient(), $apiKey, $timeout, $graceMs);
 
 		$this->captchas = new Captchas($transport, $captchasUrl ?? self::env('CLEARANCE_REST_CAPTCHAS_URL') ?? "{$baseUrl}/captchas");
 		$this->emails = new Emails($transport, $emailsUrl ?? self::env('CLEARANCE_REST_EMAILS_URL') ?? "{$baseUrl}/emails");
-		$this->numbers = new Numbers($transport, $numbersUrl ?? self::env('CLEARANCE_REST_NUMBERS_URL') ?? "{$baseUrl}/numbers", $projectKey);
+		$this->numbers = new Numbers($transport, $numbersUrl ?? self::env('CLEARANCE_REST_NUMBERS_URL') ?? "{$baseUrl}/numbers", $apiKey);
 	}
 
 	private static function env(string $name): ?string

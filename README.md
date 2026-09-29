@@ -19,8 +19,9 @@ Her iki SDK da aynı üç servisi, aynı auth ve timeout sözleşmesiyle sarar.
 - **Base URL**: varsayılan `https://api.clearance.rest/{captchas,emails,numbers}`;
   `CLEARANCE_REST_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile (yerel bir Worker'a
   yönlendirmek için) ezilebilir.
-- **Auth**: `CLEARANCE_REST_PROJECT_KEY` set edilirse her istekte `X-Project-Key`
-  header'ı olarak gönderilir; set edilmemişse header hiç eklenmez (servis 400 döner).
+- **Auth**: `CLEARANCE_REST_API_KEY` set edilirse her istekte `X-API-Key`
+  header'ı olarak gönderilir; set edilmemişse header hiç eklenmez (servis 401 döner).
+  Anahtar `cr_live_` önekli olup console.clearance.rest'te projenin detayında görünür.
 - **Timeout**: her istek `X-Service-Timeout` (ms) header'ı taşır — servis bu süreyi
   aşarsa `{ error: 'timeout' }` (captchas) / `{ success: false, error: 'timeout' }`
   (emails/numbers) ile HTTP 200 döner, SDK bunu bir `ChallengeTimeoutError`/
@@ -379,7 +380,7 @@ composer require clearance-rest/sdk:^3.1
   `Http::fake()`'i yalnızca `Http::get()/post()` gibi kendi metotlarından geçen istekleri
   yakalar, `Client`'a enjekte edilen ham bir Guzzle client'ı (ör. `Http::buildClient()`
   ile üretilse bile) YAKALAMAZ.
-- **Env override**: parametre verilmezse `CLEARANCE_REST_PROJECT_KEY` ve
+- **Env override**: parametre verilmezse `CLEARANCE_REST_API_KEY` ve
   `CLEARANCE_REST_{URL,CAPTCHAS_URL,EMAILS_URL,NUMBERS_URL}` ortam değişkenlerine düşer
   (Node SDK'sıyla aynı isimler).
 
@@ -394,8 +395,8 @@ tamamen Node runtime'ına özgü altyapı olduğu için taşınmadı.
 ```php
 use ClearanceRest\Client;
 
-$client = new Client(projectKey: 'example-web');
-// ya da: env CLEARANCE_REST_PROJECT_KEY set edilmişse hiç parametre vermeden
+$client = new Client(apiKey: 'cr_live_...');
+// ya da: env CLEARANCE_REST_API_KEY set edilmişse hiç parametre vermeden
 // $client = new Client();
 ```
 
@@ -525,7 +526,7 @@ $mock = new MockHandler([
 ]);
 
 $client = new Client(
-    projectKey: 'test-key',
+    apiKey: 'test-key',
     httpClient: new GuzzleClient(['handler' => HandlerStack::create($mock)]),
 );
 
