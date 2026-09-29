@@ -11,7 +11,6 @@ final class Numbers
 	public function __construct(
 		private readonly Transport $transport,
 		private readonly string $baseUrl,
-		private readonly ?string $apiKey,
 	) {
 	}
 
@@ -364,20 +363,28 @@ final class Numbers
 	}
 
 	/**
-	 * Mobil cihaz eşleştirme WebSocket'inin URL'ini üretir. HTTP isteği yapmaz.
-	 *
-	 * Bu endpoint `X-API-Key` header'ı DEĞİL, `?api_key=` query parametresi
-	 * ile doğrulanır (tarayıcı WebSocket'i custom header gönderemez) — bkz.
-	 * clearance-rest-numbers API.md "GET /providers/mobile/claim/socket".
+	 * Mobil cihaz eşleştirme WebSocket'inin URL'ini üretir. Önce sunucu tarafında
+	 * `X-API-Key` ile tek kullanımlık, kısa ömürlü (60 sn) bir bilet alır
+	 * (`POST /providers/mobile/claim/ticket`); dönen URL yalnızca bu bileti
+	 * taşır, projenin API anahtarını taşımaz. Bu yüzden URL tarayıcıya
+	 * verilebilir. URL ilk bağlantıda tüketilir ve süresi dolmadan açılmalıdır —
+	 * bkz. clearance-rest-numbers API.md "GET /providers/mobile/claim/socket".
 	 *
 	 * @param string|null $label her `qr` event'inde üretilen token'a yazılan not
 	 */
-	public function claimSocketUrl(?string $label = null): string
+	public function claimSocketUrl(?string $label = null, ?int $timeout = null): string
 	{
-		$httpUrl = Transport::buildUrl($this->baseUrl, '/providers/mobile/claim/socket', [
-			'api_key' => $this->apiKey,
-			'label' => $label,
+		$body = array_filter([ 'label' => $label ], static fn ($v) => $v !== null);
+
+		$res = $this->transport->send(Transport::buildUrl($this->baseUrl, '/providers/mobile/claim/ticket'), [
+			'method' => 'POST',
+			'body' => $body,
+			'timeout' => $timeout,
+			'service' => 'numbers',
+			'meta' => [ 'provider' => 'mobile' ],
 		]);
+
+		$httpUrl = Transport::buildUrl($this->baseUrl, '/providers/mobile/claim/socket', [ 'ticket' => $res['ticket'] ]);
 
 		return preg_replace('#^http#', 'ws', $httpUrl);
 	}

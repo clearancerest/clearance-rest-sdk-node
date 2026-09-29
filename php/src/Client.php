@@ -57,7 +57,7 @@ final class Client
 
 		$this->captchas = new Captchas($transport, $captchasUrl ?? self::env('CLEARANCE_REST_CAPTCHAS_URL') ?? "{$baseUrl}/captchas");
 		$this->emails = new Emails($transport, $emailsUrl ?? self::env('CLEARANCE_REST_EMAILS_URL') ?? "{$baseUrl}/emails");
-		$this->numbers = new Numbers($transport, $numbersUrl ?? self::env('CLEARANCE_REST_NUMBERS_URL') ?? "{$baseUrl}/numbers", $apiKey);
+		$this->numbers = new Numbers($transport, $numbersUrl ?? self::env('CLEARANCE_REST_NUMBERS_URL') ?? "{$baseUrl}/numbers");
 	}
 
 	private static function env(string $name): ?string

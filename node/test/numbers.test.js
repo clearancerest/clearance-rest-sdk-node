@@ -275,10 +275,30 @@ test('claimToken: POST /providers/mobile/claim/rest?preview=true { label }', asy
 	}
 });
 
-test('claimSocketUrl: http(s) tabanını ws(s)e çevirir, api_key + label taşır, HTTP isteği yapmaz', () => {
-	const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: 'https://api.clearance.rest/numbers', CLEARANCE_REST_API_KEY: 'k', INSPECTOR_URL: '' });
-	const url = sdk.numbers.claimSocketUrl({ label: 'agency-1' });
-	assert.equal(url, 'wss://api.clearance.rest/numbers/providers/mobile/claim/socket?api_key=k&label=agency-1');
+test('claimSocketUrl: POST /providers/mobile/claim/ticket ile bilet alır, URL yalnızca ticket taşır', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => (raw += c));
+		req.on('end', () => {
+			seen = { method: req.method, url: req.url, headers: req.headers, body: JSON.parse(raw || '{}') };
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ success: true, ticket: 'cst_abc', expires_at: 1, ttl_ms: 60000 }));
+		});
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, CLEARANCE_REST_API_KEY: 'k', INSPECTOR_URL: '' });
+		const url = await sdk.numbers.claimSocketUrl({ label: 'agency-1', timeout: 5000 });
+
+		assert.equal(seen.method, 'POST');
+		assert.equal(seen.url, '/providers/mobile/claim/ticket');
+		assert.equal(seen.headers['x-api-key'], 'k');
+		assert.deepEqual(seen.body, { label: 'agency-1' });
+		assert.equal(url, `${srv.url.replace(/^http/, 'ws')}/providers/mobile/claim/socket?ticket=cst_abc`);
+		assert.ok(!url.includes('api_key'), 'URL API anahtarını taşımamalı');
+	} finally {
+		await srv.close();
+	}
 });
 
 test('downloadApkUrl: HTTP isteği yapmadan URL üretir', () => {

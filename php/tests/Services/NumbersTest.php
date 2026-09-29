@@ -177,15 +177,22 @@ final class NumbersTest extends TestCase
 		$this->assertSame([ 'label' => 'agency-1' ], json_decode((string) $request->getBody(), true));
 	}
 
-	public function testClaimSocketUrlConvertsHttpToWsAndCarriesApiKey(): void
+	public function testClaimSocketUrlFetchesTicketAndCarriesOnlyTheTicket(): void
 	{
-		$recorder = new RecordingClient([]);
+		$recorder = new RecordingClient([
+			new Response(200, [], json_encode([ 'success' => true, 'ticket' => 'cst_abc', 'expires_at' => 1, 'ttl_ms' => 60000 ])),
+		]);
 		$client = new Client(apiKey: 'cr_live_test', numbersUrl: 'https://api.clearance.rest/numbers', httpClient: $recorder->client);
 
 		$url = $client->numbers->claimSocketUrl(label: 'agency-1');
 
-		$this->assertSame('wss://api.clearance.rest/numbers/providers/mobile/claim/socket?api_key=cr_live_test&label=agency-1', $url);
-		$this->assertCount(0, $recorder->history, 'claimSocketUrl HTTP isteği yapmamalı');
+		$request = $recorder->lastRequest();
+		$this->assertSame('POST', $request->getMethod());
+		$this->assertSame('/numbers/providers/mobile/claim/ticket', $request->getUri()->getPath());
+		$this->assertSame('cr_live_test', $request->getHeaderLine('X-API-Key'));
+		$this->assertSame([ 'label' => 'agency-1' ], json_decode((string) $request->getBody(), true));
+		$this->assertSame('wss://api.clearance.rest/numbers/providers/mobile/claim/socket?ticket=cst_abc', $url);
+		$this->assertStringNotContainsString('api_key', $url);
 	}
 
 	public function testDownloadApkUrlBuildsUrlWithoutRequest(): void

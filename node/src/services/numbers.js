@@ -2,7 +2,6 @@ const config = require('../config');
 const { buildUrl, sendRequest } = require('../utils');
 const { ChallengeRequestError } = require('../errors');
 const { WaitNoCodeError } = require('../errors/rule-errors');
-const getApiKey = require('../auth-config');
 
 /**
  * Belirtilen numaraya SMS gelene kadar senkron olarak bekler.
@@ -377,21 +376,35 @@ async function claimToken(options = {}) {
 }
 
 /**
- * Mobil cihaz eşleştirme WebSocket'inin URL'ini üretir. HTTP isteği yapmaz.
- *
- * Bu endpoint `X-API-Key` header'ı DEĞİL, `?api_key=` query parametresi ile
- * doğrulanır (tarayıcı WebSocket'i custom header gönderemez) — bkz.
+ * Mobil cihaz eşleştirme WebSocket'inin URL'ini üretir. Önce sunucu tarafında
+ * `X-API-Key` ile tek kullanımlık, kısa ömürlü (60 sn) bir bilet alır
+ * (`POST /providers/mobile/claim/ticket`); dönen URL yalnızca bu bileti taşır,
+ * projenin API anahtarını taşımaz. Bu yüzden URL tarayıcıya verilebilir. URL
+ * ilk bağlantıda tüketilir ve süresi dolmadan açılmalıdır — bkz.
  * clearance-rest-numbers API.md "GET /providers/mobile/claim/socket".
  *
  * @param {object} [options]
  * @param {string} [options.label] - her `qr` event'inde üretilen token'a yazılan not
- * @returns {string}
+ * @param {number} [options.timeout]
+ * @param {AbortSignal} [options.signal]
+ * @param {Record<string, any>} [options.labels]
+ * @returns {Promise<string>}
  */
-function claimSocketUrl(options = {}) {
-	const httpUrl = buildUrl(config.numbersUrl, '/providers/mobile/claim/socket', {
-		api_key: getApiKey(),
-		label: options.label,
+async function claimSocketUrl(options = {}) {
+	const body = {};
+	if (options.label !== undefined) body.label = options.label;
+
+	const res = await sendRequest(buildUrl(config.numbersUrl, '/providers/mobile/claim/ticket'), {
+		method: 'POST',
+		body,
+		timeout: options.timeout,
+		signal: options.signal,
+		service: 'numbers',
+		labels: labelsFor('numbers.claim_ticket', options, 'mobile'),
+		meta: { provider: 'mobile' },
 	});
+
+	const httpUrl = buildUrl(config.numbersUrl, '/providers/mobile/claim/socket', { ticket: res.ticket });
 	return httpUrl.replace(/^http/, 'ws');
 }
 

@@ -221,8 +221,9 @@ await clearanceRest.numbers.resend({ sid: number.sid }); // Hero SMS'ten SMS'i t
 // Mobil cihaz (SIM Bridge) eşleştirme — 30sn'lik tek kullanımlık token
 const { token, qr_payload } = await clearanceRest.numbers.claimToken({ label: 'agency-1' });
 
-// Canlı/otomatik yenilenen karşılığı: panel kendi sunucusu üzerinden proxy'lemeli
-const socketUrl = clearanceRest.numbers.claimSocketUrl({ label: 'agency-1' }); // wss://... — HTTP isteği yapmaz
+// Canlı/otomatik yenilenen karşılığı: sunucu tarafında X-API-Key ile 60 sn'lik tek kullanımlık
+// bilet alır; dönen wss://...?ticket=... URL'i API anahtarını taşımaz, tarayıcıya verilebilir
+const socketUrl = await clearanceRest.numbers.claimSocketUrl({ label: 'agency-1' });
 
 const apkUrl = clearanceRest.numbers.downloadApkUrl(); // auth gerektirmez, HTTP isteği yapmaz
 ```
@@ -468,7 +469,8 @@ $cheapest = $client->numbers->rentCheapest(service: 'afp', country: 6); // { suc
 $client->numbers->resend(sid: $number['sid']); // Hero SMS'ten SMS'i tekrar iste
 
 $claim = $client->numbers->claimToken(label: 'agency-1'); // { token, expires_at, qr_payload }
-$socketUrl = $client->numbers->claimSocketUrl(label: 'agency-1'); // wss://... — HTTP isteği yapmaz
+// 60 sn'lik tek kullanımlık bilet alır (HTTP isteği yapar); URL API anahtarını taşımaz, tarayıcıya verilebilir
+$socketUrl = $client->numbers->claimSocketUrl(label: 'agency-1'); // wss://...?ticket=...
 $apkUrl = $client->numbers->downloadApkUrl(); // auth gerektirmez, HTTP isteği yapmaz
 ```
 
