@@ -1,6 +1,7 @@
 # clearance-rest/sdk
 
-**Durum:** Geliştirme aşamasında
+**Durum:** Geliştirme aşamasında  
+**Tür:** Bağımsız kütüphane / ürün
 
 clearance.rest servisleri (captchas, emails, numbers) için iki bağımsız SDK:
 
@@ -17,9 +18,8 @@ clearance.rest servisleri (captchas, emails, numbers) için iki bağımsız SDK:
 ## Bağımlılıklar
 
 - Kullandığı: `@sqaft/reverse-client` (Node)
-- Tüketicileri: `visa-slots-vfs`, `visa-slots-functions`, `visa-slots-runner`, `visa-slots-scheduler` (npm), `visa-slots-web` (composer)
 
-SDK'nın dışa açık API'si değişirse bu Visa Slots repolarındaki kullanımları kontrol edip güncelle (`~/workspace/visa-slots/`).
+SDK'nın dışa açık API'si değişirse `updeps graph` ile bulduğun tüketicilerdeki kullanımları kontrol edip güncelle.
 
 Servislerdeki bir end-point değişikliği bu repoya yansıtıldığında `clearance-rest-docs` içindeki SDK sayfalarını (EN + TR) da güncelle.
 
