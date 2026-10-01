@@ -34,7 +34,7 @@ function solutionValue(d) {
  *
  * @param {object} options
  * @param {string} options.captchaType - `recaptcha_v2`, `turnstile`, `hcaptcha`, `image_to_text`, ... (zorunlu)
- * @param {string} [options.captchaProvider] - verilmezse projenin tip varsayılanı, o da yoksa otomatik seçim
+ * @param {string} [options.captchaProvider] - verilmezse projenin o tip için seçimi, o da yoksa global varsayılan, o da uygulanamıyorsa otomatik seçim
  * @param {number} [options.timeout]
  * @param {AbortSignal} [options.signal]
  * @param {Record<string, any>} [options.labels] - inspector'a taşınacak ek facet

@@ -99,7 +99,7 @@ const solution = await clearanceRest.captchas.resolve({
   captchaType: 'turnstile',
   websiteUrl: 'https://target.example/login',
   websiteKey: '0x4AAAAAAA...',
-  captchaProvider: 'capsolver', // opsiyonel: projenin varsayılanını ezer
+  captchaProvider: 'capsolver', // opsiyonel: o tip için varsayılanı (projenin, yoksa global) ezer
   timeout: 30000 // 30 saniye
 });
 
@@ -415,7 +415,7 @@ $client = new Client(apiKey: 'cr_live_...');
 $solution = $client->captchas->resolve(
     captchaType: 'turnstile',
     params: [ 'websiteUrl' => 'https://target.example/login', 'websiteKey' => '0x4AAAAAAA...' ],
-    captchaProvider: 'capsolver', // opsiyonel: projenin tip varsayılanını ezer
+    captchaProvider: 'capsolver', // opsiyonel: o tip için varsayılanı (projenin, yoksa global) ezer
     timeout: 30_000,
 );
 
