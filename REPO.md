@@ -1,5 +1,7 @@
 # clearance-rest/sdk
 
+**Durum:** Geliştirme aşamasında
+
 clearance.rest servisleri (captchas, emails, numbers) için iki bağımsız SDK:
 
 - `node/` — npm paketi `@clearance-rest/sdk` (`@sqaft/reverse-client` kullanır)
