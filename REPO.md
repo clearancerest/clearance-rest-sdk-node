@@ -23,4 +23,4 @@ Servislerdeki bir end-point değişikliği bu repoya yansıtıldığında `clear
 
 ## Proje
 
-Bu repo **clearance.rest** projesinin bir parçasıdır. Projenin diğer repoları (bu makinede `~/workspace/clearance-rest/` altında, GitHub'da `clearancerest` organizasyonunda): `clearance-rest-core`, `-numbers`, `-emails`, `-captchas`, `-api`, `-captchas-hcaptcha`, `-panel`, `-sdk`, `-docs`, `-numbers-app`. Güncel bağımlılık ilişkileri için `updeps graph`.
+Bu repo **clearance.rest** projesinin bir parçasıdır. Projenin diğer repoları (bu makinede `~/workspace/clearance-rest/` altında, GitHub'da `clearancerest` organizasyonunda): `clearance-rest-core`, `-numbers`, `-emails`, `-captchas`, `-api`, `-captchas-hcaptcha`, `-console`, `-sdk`, `-docs`, `-numbers-app`. Güncel bağımlılık ilişkileri için `updeps graph`.
