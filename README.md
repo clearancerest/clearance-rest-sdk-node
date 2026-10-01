@@ -13,8 +13,8 @@ bağımlı değildirler:
 
 Her iki SDK da aynı üç servisi, aynı auth ve timeout sözleşmesiyle sarar.
 
-- **Servisler**: `captchas.resolve` (2captcha/capsolver/nonecap üzerinden captcha
-  çözümü), `emails.wait` + hesap/OAuth yönetimi, `numbers.wait` + geçici/kalıcı
+- **Servisler**: `captchas.resolve` (2captcha/capsolver/nonecap üzerinden, sağlayıcıdan
+  bağımsız contract ile captcha çözümü), `emails.wait` + hesap/OAuth yönetimi, `numbers.wait` + geçici/kalıcı
   numara kiralama (Twilio, Hero SMS, mobile).
 - **Base URL**: varsayılan `https://api.clearance.rest/{captchas,emails,numbers}`;
   `CLEARANCE_REST_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile (yerel bir Worker'a
@@ -23,7 +23,7 @@ Her iki SDK da aynı üç servisi, aynı auth ve timeout sözleşmesiyle sarar.
   header'ı olarak gönderilir; set edilmemişse header hiç eklenmez (servis 401 döner).
   Anahtar `cr_live_` önekli olup console.clearance.rest'te projenin detayında görünür.
 - **Timeout**: her istek `X-Service-Timeout` (ms) header'ı taşır — servis bu süreyi
-  aşarsa `{ error: 'timeout' }` (captchas) / `{ success: false, error: 'timeout' }`
+  aşarsa `status: 'timeout'` (captchas) / `{ success: false, error: 'timeout' }`
   (emails/numbers) ile HTTP 200 döner, SDK bunu bir `ChallengeTimeoutError`/
   `ChallengeTimeoutException`'a çevirir. İstemci tarafında da bağımsız bir üst sınır
   vardır (`timeout` + bir pay) — servis ölse ya da ağ sessizce düşse bile istek asla
@@ -34,9 +34,9 @@ Her iki SDK da aynı üç servisi, aynı auth ve timeout sözleşmesiyle sarar.
   | Sınıf | Ne zaman | Ek alanlar |
   |---|---|---|
   | Timeout | Sunucu ya da istemci deadline'ı doldu, beklenen şey hiç gelmedi | `waitedMs`, `jobId` |
-  | Provider | Harici sağlayıcı (2captcha/capsolver/nonecap) hata döndürdü / çözemedi | `provider`, `providerCode` |
+  | Provider | Harici sağlayıcı (2captcha/capsolver/nonecap) hata döndürdü / çözemedi | `provider`, `providerCode` (sağlayıcının `error.code`'u) |
   | NoResult | İstek başarılı ama beklenen değer yok (kod çıkmadı / token yok) | — |
-  | Request | Ağ, HTTP 4xx/5xx, geçersiz parametre, çağıran iptali | `status` |
+  | Request | Ağ, HTTP 4xx/5xx (captchas'ta contract ihlali: eksik/tanımsız alan, desteklenmeyen tip/sağlayıcı), geçersiz parametre, çağıran iptali | `status` |
 
   Hepsi ortak bir taban sınıftan türer (Node: `ChallengeError`, PHP:
   `ChallengeException`) ve `service` (`captchas`/`emails`/`numbers`), `data` (ham
@@ -88,25 +88,32 @@ const clearanceRest = require('@clearance-rest/sdk');
 
 #### Captchas: `resolve`
 
-Captcha task'ı gönderir ve sağlayıcı çözümü döndürene kadar bekler (`POST /resolve`).
+Captcha isteği gönderir ve sağlayıcı çözümü döndürene kadar bekler (`POST /resolve`). İstek
+**sağlayıcıdan bağımsızdır**: `captchaType` ve tipe özel alanlar (camelCase; gövdeye
+`snake_case` gider) verilir. `captchaProvider` opsiyoneldir — verilmezse projenin o tip için
+console'da seçtiği varsayılan provider, o da yoksa otomatik seçim kullanılır. Tipler ve alanlar:
+captchas `API.md`.
 
 ```javascript
 const solution = await clearanceRest.captchas.resolve({
-  captchaProvider: 'capsolver',
-  task: {
-    type: 'ImageToTextTask',
-    body: '<base64-image>'
-  },
+  captchaType: 'turnstile',
+  websiteUrl: 'https://target.example/login',
+  websiteKey: '0x4AAAAAAA...',
+  captchaProvider: 'capsolver', // opsiyonel: projenin varsayılanını ezer
   timeout: 30000 // 30 saniye
 });
 
-console.log(solution.value); // sağlayıcıdan bağımsız normalize token/metin ("abc123")
-console.log(solution);       // ham: { jobId, waitedMs, solution: { text: 'abc123' }, ... }
+console.log(solution.value); // token (ya da image_to_text'te text); yapısal çözümlerde null
+console.log(solution);       // { jobId, waitedMs, captcha_type, captcha_provider, status: 'solved', solution: { token, user_agent } }
 ```
 
+`solution.value` yalnızca `solution.token ?? solution.text` verir; yapısal çözümlerde
+(`geetest_v3`/`geetest_v4`, cookie üreten `datadome`/`aws_waf`/`cloudflare_challenge`,
+`coordinates`) `solution.solution`'ı doğrudan okuyun (`solution.solution.cookies`, ...).
+
 Başarısız her sonuçta tipli bir hata **fırlatır** (aşağıya bkz.): süre dolarsa
-`ChallengeTimeoutError`, sağlayıcı çözemezse `ChallengeProviderError`, yanıtta token
-yoksa `ChallengeNoResultError`. Dönerse `solution.value` her zaman doludur.
+`ChallengeTimeoutError`, sağlayıcı çözemezse `ChallengeProviderError`, yanıtta
+`solution` yoksa `ChallengeNoResultError`, contract ihlalinde (HTTP 400) `ChallengeRequestError`.
 
 #### Emails: `wait`
 
@@ -236,7 +243,7 @@ const apkUrl = clearanceRest.numbers.downloadApkUrl(); // auth gerektirmez, HTTP
 (key→value map) taşır — UI'da facet filtrelemenin temeli. SDK her isteğe kendi
 `op`'unu (`captchas.resolve` / `emails.wait` / `numbers.wait` / `numbers.rent` /
 `numbers.release` / `numbers.list` / `numbers.{countries,services,prices}`),
-captcha'da (`captcha_provider`), emails'in (`email_provider`) ve numbers'ın (`number_provider`) provider'lı çağrılarında ayrıca ilgili provider label'ını basar.
+captcha'da (`captcha_type`, verildiyse `captcha_provider`), emails'in (`email_provider`) ve numbers'ın (`number_provider`) provider'lı çağrılarında ayrıca ilgili provider label'ını basar.
 
 Çağıran taraf **ek label** ekleyebilir (ör. hangi hesap / mission için çözüldüğü) —
 böylece inspector'da `account_id` ile filtreleyince challenge istekleri de sonuçlara
@@ -246,8 +253,9 @@ girer. İki yol var:
 
 ```javascript
 await clearanceRest.captchas.resolve({
-  captchaProvider: 'capsolver',
-  task: { /* ... */ },
+  captchaType: 'turnstile',
+  websiteUrl: '...',
+  websiteKey: '...',
   labels: { account_id: 'acc_123', mission_code: 'deu' },
 });
 ```
@@ -259,7 +267,7 @@ await clearanceRest.captchas.resolve({
 const { with_labels, captchas, emails } = require('@clearance-rest/sdk');
 
 await with_labels({ account_id: 'acc_123', mission_code: 'deu' }, async () => {
-  await captchas.resolve({ task: { /* ... */ } });
+  await captchas.resolve({ captchaType: 'turnstile', websiteUrl: '...', websiteKey: '...' });
   await emails.wait({ emailAccount: 'x@y.com', codeRegex: '\\d{6}' });
 });
 ```
@@ -269,7 +277,7 @@ diğer client'larıyla (ör. tüketici tarafının kendi istekleri) da paylaşı
 üst katmanda bir kez sarmalamak yeter.
 
 **Öncelik** (sonraki, öncekini ezer): `with_labels(...)` bağlamı → `options.labels` →
-SDK'nın kendi `op`/`captcha_provider`/`email_provider`/`number_provider`/`service` label'ları. Yani çağıran `op`'u ezemez;
+SDK'nın kendi `op`/`captcha_type`/`captcha_provider`/`email_provider`/`number_provider`/`service` label'ları. Yani çağıran `op`'u ezemez;
 value'lar string'e coerce edilir, `null`/`undefined`/`''` düşer.
 
 ---
@@ -405,17 +413,24 @@ $client = new Client(apiKey: 'cr_live_...');
 
 ```php
 $solution = $client->captchas->resolve(
-    task: [ 'type' => 'ImageToTextTask', 'body' => '<base64-image>' ],
-    captchaProvider: 'capsolver',
+    captchaType: 'turnstile',
+    params: [ 'websiteUrl' => 'https://target.example/login', 'websiteKey' => '0x4AAAAAAA...' ],
+    captchaProvider: 'capsolver', // opsiyonel: projenin tip varsayılanını ezer
     timeout: 30_000,
 );
 
-echo \ClearanceRest\Services\Captchas::solutionValue($solution); // "abc123"
+echo \ClearanceRest\Services\Captchas::solutionValue($solution); // token (image_to_text'te text); yapısal çözümlerde null
+// $solution = [ 'jobId' => ..., 'captcha_type' => 'turnstile', 'captcha_provider' => 'capsolver', 'status' => 'solved', 'solution' => [ 'token' => ... ] ]
 ```
+
+`params` tipe özel contract alanlarıdır (camelCase ya da snake_case; bkz. captchas `API.md`).
+`solutionValue` yalnızca `solution.token ?? solution.text` verir; yapısal çözümlerde
+(`geetest_*`, cookie üreten tipler, `coordinates`) `$solution['solution']`'ı doğrudan okuyun.
 
 Başarısız her sonuçta tipli bir exception **fırlatır**: süre dolarsa
 `ChallengeTimeoutException`, sağlayıcı çözemezse `ChallengeProviderException`, yanıtta
-token yoksa `ChallengeNoResultException`.
+`solution` yoksa `ChallengeNoResultException`, contract ihlalinde (HTTP 400)
+`ChallengeRequestException`.
 
 #### Emails: `wait` ve hesap/OAuth yönetimi
 

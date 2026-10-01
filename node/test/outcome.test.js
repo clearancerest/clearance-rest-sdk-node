@@ -48,64 +48,105 @@ test('resolveOutcome: her eşleşen etikette gövde döner', () => {
 	assert.deepEqual(resolveOutcome({ code: '42' }, [[() => true, 'done']]), { code: '42' });
 });
 
-test('captchas.resolve: 2captcha code:ERROR_ → ChallengeProviderError', async () => {
-	const srv = await listen((_r, res) => json(res, { jobId: 'j1', id: '99', code: 'ERROR_CAPTCHA_UNSOLVABLE' }));
+test('captchas.resolve: istek gövdesi captcha_type + snake_case alanlar, task sarmalayıcısı yok', async () => {
+	let received;
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => { raw += c; });
+		req.on('end', () => {
+			received = JSON.parse(raw);
+			json(res, { jobId: 'j1', captcha_type: 'turnstile', captcha_provider: 'capsolver', status: 'solved', solution: { token: 'TS_TOKEN' } });
+		});
+	});
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
-		await assert.rejects(
-			() => sdk.captchas.resolve({ captchaProvider: '2captcha', task: { type: 'ImageToTextTask', body: 'x' } }),
-			(e) => e instanceof sdk.ChallengeProviderError && e.provider === '2captcha' && e.providerCode === 'ERROR_CAPTCHA_UNSOLVABLE',
-		);
-	} finally { await srv.close(); }
-});
-
-test('captchas.resolve: 2captcha başarı → .value = code', async () => {
-	const srv = await listen((_r, res) => json(res, { jobId: 'j1', id: '99', code: 'abc123' }));
-	try {
-		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
-		const out = await sdk.captchas.resolve({ captchaProvider: '2captcha', task: { type: 'ImageToTextTask', body: 'x' } });
-		assert.equal(out.value, 'abc123');
-	} finally { await srv.close(); }
-});
-
-test('captchas.resolve: capsolver errorId → ChallengeProviderError', async () => {
-	const srv = await listen((_r, res) => json(res, { errorId: 1, errorCode: 'ERROR_KEY_DENIED_ACCESS', errorDescription: 'key bad' }));
-	try {
-		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
-		await assert.rejects(
-			() => sdk.captchas.resolve({ captchaProvider: 'capsolver', task: { type: 'AntiTurnstileTaskProxyLess' } }),
-			(e) => e instanceof sdk.ChallengeProviderError && e.providerCode === 'ERROR_KEY_DENIED_ACCESS',
-		);
-	} finally { await srv.close(); }
-});
-
-test('captchas.resolve: nonecap status:timeout → ChallengeTimeoutError', async () => {
-	const srv = await listen((_r, res) => json(res, { jobId: 'j2', waitedMs: 90000, status: 'timeout' }));
-	try {
-		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
-		await assert.rejects(
-			() => sdk.captchas.resolve({ captchaProvider: 'nonecap-browser', task: { sitekey: 's', url: 'u' } }),
-			(e) => e instanceof sdk.ChallengeTimeoutError && e.jobId === 'j2',
-		);
-	} finally { await srv.close(); }
-});
-
-test('captchas.resolve: başarı → .value normalize (turnstile)', async () => {
-	const srv = await listen((_r, res) => json(res, { solution: { token: 'TS_TOKEN' } }));
-	try {
-		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
-		const out = await sdk.captchas.resolve({ captchaProvider: 'capsolver', task: { type: 'x' } });
+		const out = await sdk.captchas.resolve({
+			captchaType: 'turnstile',
+			captchaProvider: 'capsolver',
+			websiteUrl: 'https://t',
+			websiteKey: '0x4AAA',
+			enterprisePayload: { sAbc: 'x' },
+			timeout: 5000,
+		});
+		assert.deepEqual(received, {
+			captcha_type: 'turnstile',
+			captcha_provider: 'capsolver',
+			website_url: 'https://t',
+			website_key: '0x4AAA',
+			enterprise_payload: { sAbc: 'x' },
+		});
 		assert.equal(out.value, 'TS_TOKEN');
-		assert.equal(JSON.stringify(out).includes('value'), false, 'value enumerable olmamalı');
+		assert.equal(JSON.stringify(out).includes('"value"'), false, 'value enumerable olmamalı');
 	} finally { await srv.close(); }
 });
 
-test('captchas.resolve: başarı → .value normalize (nonecap üst-seviye token)', async () => {
-	const srv = await listen((_r, res) => json(res, { token: 'NC_TOKEN', status: 'solved' }));
+test('captchas.resolve: captcha_provider verilmezse gövdede yok, captchaType zorunlu', async () => {
+	let received;
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => { raw += c; });
+		req.on('end', () => { received = JSON.parse(raw); json(res, { status: 'solved', solution: { text: 'abc' } }); });
+	});
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
-		const out = await sdk.captchas.resolve({ captchaProvider: 'nonecap-browser', task: { sitekey: 's', url: 'u' } });
-		assert.equal(out.value, 'NC_TOKEN');
+		await assert.rejects(() => sdk.captchas.resolve({ websiteUrl: 'u' }), (e) => e instanceof sdk.ChallengeRequestError);
+		const out = await sdk.captchas.resolve({ captchaType: 'image_to_text', image: 'b64' });
+		assert.equal('captcha_provider' in received, false);
+		assert.equal(out.value, 'abc');
+	} finally { await srv.close(); }
+});
+
+test('captchas.resolve: status:failed → ChallengeProviderError (provider + error.code)', async () => {
+	const srv = await listen((_r, res) => json(res, {
+		jobId: 'j1', captcha_type: 'image_to_text', captcha_provider: '2captcha', status: 'failed',
+		error: { code: 'ERROR_CAPTCHA_UNSOLVABLE', message: 'unsolvable' },
+	}));
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
+		await assert.rejects(
+			() => sdk.captchas.resolve({ captchaType: 'image_to_text', image: 'x' }),
+			(e) => e instanceof sdk.ChallengeProviderError && e.provider === '2captcha' && e.providerCode === 'ERROR_CAPTCHA_UNSOLVABLE' && e.message === 'unsolvable',
+		);
+	} finally { await srv.close(); }
+});
+
+test('captchas.resolve: status:timeout → ChallengeTimeoutError (jobId/waitedMs ile)', async () => {
+	const srv = await listen((_r, res) => json(res, { jobId: 'j2', waitedMs: 90000, captcha_type: 'hcaptcha', captcha_provider: 'nonecap', status: 'timeout' }));
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
+		await assert.rejects(
+			() => sdk.captchas.resolve({ captchaType: 'hcaptcha', websiteUrl: 'u', websiteKey: 's' }),
+			(e) => e instanceof sdk.ChallengeTimeoutError && e.jobId === 'j2' && e.waitedMs === 90000,
+		);
+	} finally { await srv.close(); }
+});
+
+test('captchas.resolve: solved ama solution yok → ChallengeNoResultError', async () => {
+	const srv = await listen((_r, res) => json(res, { status: 'solved' }));
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
+		await assert.rejects(() => sdk.captchas.resolve({ captchaType: 'turnstile', websiteUrl: 'u', websiteKey: 'k' }), (e) => e instanceof sdk.ChallengeNoResultError);
+	} finally { await srv.close(); }
+});
+
+test('captchas.resolve: HTTP 400 (contract ihlali) → ChallengeRequestError, sunucu mesajıyla', async () => {
+	const srv = await listen((_r, res) => json(res, { success: false, error: 'turnstile için website_key zorunlu' }, 400));
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
+		await assert.rejects(
+			() => sdk.captchas.resolve({ captchaType: 'turnstile', websiteUrl: 'u' }),
+			(e) => e instanceof sdk.ChallengeRequestError && /website_key zorunlu/.test(e.message),
+		);
+	} finally { await srv.close(); }
+});
+
+test('captchas.resolve: .value — token/text; yapısal çözümde null, solution doğrudan okunur', async () => {
+	const srv = await listen((_r, res) => json(res, { status: 'solved', solution: { challenge: 'c', validate: 'v', seccode: 's' } }));
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_CAPTCHAS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.captchas.resolve({ captchaType: 'geetest_v3', websiteUrl: 'u', gt: 'g', challenge: 'c' });
+		assert.equal(out.value, null);
+		assert.deepEqual(out.solution, { challenge: 'c', validate: 'v', seccode: 's' });
 	} finally { await srv.close(); }
 });
 

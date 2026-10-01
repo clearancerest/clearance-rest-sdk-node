@@ -8,8 +8,7 @@ use ClearanceRest\Exceptions\ChallengeTimeoutException;
  * @internal Transport düzeyi kural. Bu sınıf export edilmez — çağıran taraf
  * `instanceof ChallengeTimeoutException` üzerinden yakalar.
  *
- * Sunucu timeout'u: HTTP 200 + `{ "error": "timeout" }` (captchas) veya
- * `{ "success": false, "error": "timeout" }` (emails/numbers).
+ * Sunucu timeout'u: HTTP 200 + `{ "success": false, "error": "timeout" }` (emails/numbers).
  */
 final class ServiceTimeoutException extends ChallengeTimeoutException
 {

@@ -5,6 +5,7 @@ namespace ClearanceRest\Tests\Services;
 use ClearanceRest\Client;
 use ClearanceRest\Exceptions\ChallengeNoResultException;
 use ClearanceRest\Exceptions\ChallengeProviderException;
+use ClearanceRest\Exceptions\ChallengeRequestException;
 use ClearanceRest\Exceptions\ChallengeTimeoutException;
 use ClearanceRest\Services\Captchas;
 use ClearanceRest\Tests\Support\RecordingClient;
@@ -18,14 +19,15 @@ final class CaptchasTest extends TestCase
 		return new Client(apiKey: 'cr_live_test', httpClient: $recorder->client);
 	}
 
-	public function testResolveSendsTaskAndProviderInBody(): void
+	public function testResolveSendsCaptchaTypeAndSnakeCaseFieldsInBody(): void
 	{
 		$recorder = new RecordingClient([
-			new Response(200, [], json_encode([ 'solution' => [ 'token' => 'tok-1' ] ])),
+			new Response(200, [], json_encode([ 'status' => 'solved', 'solution' => [ 'token' => 'tok-1' ] ])),
 		]);
 
 		$out = $this->clientWith($recorder)->captchas->resolve(
-			task: [ 'type' => 'AntiTurnstileTaskProxyLess', 'websiteKey' => '0x4AAA' ],
+			captchaType: 'turnstile',
+			params: [ 'websiteUrl' => 'https://t', 'website_key' => '0x4AAA', 'enterprisePayload' => [ 'sAbc' => 'x' ] ],
 			captchaProvider: 'capsolver',
 		);
 
@@ -34,86 +36,94 @@ final class CaptchasTest extends TestCase
 		$request = $recorder->lastRequest();
 		$this->assertSame('POST', $request->getMethod());
 		$this->assertSame('/captchas/resolve', $request->getUri()->getPath());
-		$body = json_decode((string) $request->getBody(), true);
-		$this->assertSame('capsolver', $body['captcha_provider']);
-		$this->assertSame('AntiTurnstileTaskProxyLess', $body['task']['type']);
+		$this->assertSame([
+			'captcha_type' => 'turnstile',
+			'captcha_provider' => 'capsolver',
+			'website_url' => 'https://t',
+			'website_key' => '0x4AAA',
+			'enterprise_payload' => [ 'sAbc' => 'x' ],
+		], json_decode((string) $request->getBody(), true));
 	}
 
-	public function testSolutionValuePrefersSolutionTokenThenTopLevelTokenThenCode(): void
+	public function testCaptchaProviderIsOmittedWhenNotGiven(): void
+	{
+		$recorder = new RecordingClient([
+			new Response(200, [], json_encode([ 'status' => 'solved', 'solution' => [ 'text' => 'abc' ] ])),
+		]);
+
+		$out = $this->clientWith($recorder)->captchas->resolve(captchaType: 'image_to_text', params: [ 'image' => 'b64' ]);
+
+		$this->assertSame('abc', Captchas::solutionValue($out));
+		$body = json_decode((string) $recorder->lastRequest()->getBody(), true);
+		$this->assertArrayNotHasKey('captcha_provider', $body);
+	}
+
+	public function testSolutionValueReturnsTokenThenTextOtherwiseNull(): void
 	{
 		$this->assertSame('a', Captchas::solutionValue([ 'solution' => [ 'token' => 'a' ] ]));
-		$this->assertSame('b', Captchas::solutionValue([ 'solution' => [ 'gRecaptchaResponse' => 'b' ] ]));
 		$this->assertSame('c', Captchas::solutionValue([ 'solution' => [ 'text' => 'c' ] ]));
-		$this->assertSame('d', Captchas::solutionValue([ 'token' => 'd' ]));
-		$this->assertSame('e', Captchas::solutionValue([ 'code' => 'e' ]));
-		$this->assertNull(Captchas::solutionValue([ 'code' => 'ERROR_NO_SLOT_AVAILABLE' ]));
+		$this->assertNull(Captchas::solutionValue([ 'solution' => [ 'validate' => 'v' ] ]));
+		$this->assertNull(Captchas::solutionValue([ 'token' => 'legacy' ]));
 		$this->assertNull(Captchas::solutionValue([]));
 		$this->assertNull(Captchas::solutionValue('not-an-array'));
 	}
 
-	public function testCapsolverErrorIdThrowsChallengeProviderExceptionWithProvider(): void
+	public function testFailedStatusThrowsChallengeProviderExceptionWithProviderAndErrorCode(): void
 	{
 		$recorder = new RecordingClient([
-			new Response(200, [], json_encode([ 'errorId' => 1, 'errorCode' => 'ERROR_ZERO_BALANCE', 'errorDescription' => 'no balance' ])),
+			new Response(200, [], json_encode([
+				'captcha_provider' => '2captcha',
+				'status' => 'failed',
+				'error' => [ 'code' => 'ERROR_ZERO_BALANCE', 'message' => 'no balance' ],
+			])),
 		]);
 
 		try {
-			$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ]);
+			$this->clientWith($recorder)->captchas->resolve(captchaType: 'image_to_text', params: [ 'image' => 'b64' ]);
 			$this->fail('exception bekleniyordu');
 		} catch (ChallengeProviderException $e) {
-			$this->assertSame('capsolver', $e->getProvider());
+			$this->assertSame('2captcha', $e->getProvider());
 			$this->assertSame('ERROR_ZERO_BALANCE', $e->getProviderCode());
 			$this->assertSame('no balance', $e->getMessage());
 		}
 	}
 
-	public function test2captchaErrorCodeThrowsChallengeProviderException(): void
+	public function testTimeoutStatusThrowsChallengeTimeoutException(): void
 	{
 		$recorder = new RecordingClient([
-			new Response(200, [], json_encode([ 'code' => 'ERROR_NO_SLOT_AVAILABLE' ])),
+			new Response(200, [], json_encode([ 'jobId' => 'j2', 'waitedMs' => 90000, 'status' => 'timeout' ])),
 		]);
 
 		try {
-			$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], captchaProvider: '2captcha');
+			$this->clientWith($recorder)->captchas->resolve(captchaType: 'hcaptcha', params: [ 'websiteUrl' => 'u', 'websiteKey' => 'k' ]);
 			$this->fail('exception bekleniyordu');
-		} catch (ChallengeProviderException $e) {
-			$this->assertSame('2captcha', $e->getProvider());
-			$this->assertSame('ERROR_NO_SLOT_AVAILABLE', $e->getProviderCode());
+		} catch (ChallengeTimeoutException $e) {
+			$this->assertSame('j2', $e->getJobId());
+			$this->assertSame(90000, $e->getWaitedMs());
 		}
 	}
 
-	public function testNonecapNonTerminalStatusThrowsChallengeProviderException(): void
-	{
-		$recorder = new RecordingClient([
-			new Response(200, [], json_encode([ 'status' => 'processing' ])),
-		]);
-
-		try {
-			$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], captchaProvider: 'nonecap');
-			$this->fail('exception bekleniyordu');
-		} catch (ChallengeProviderException $e) {
-			$this->assertSame('nonecap', $e->getProvider());
-			$this->assertSame('processing', $e->getProviderCode());
-		}
-	}
-
-	public function testNonecapBrowserStatusTimeoutThrowsChallengeTimeoutException(): void
-	{
-		$recorder = new RecordingClient([
-			new Response(200, [], json_encode([ 'status' => 'timeout' ])),
-		]);
-
-		$this->expectException(ChallengeTimeoutException::class);
-		$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], captchaProvider: 'nonecap-browser');
-	}
-
-	public function testTerminalStatusWithoutSolutionThrowsChallengeNoResultException(): void
+	public function testSolvedWithoutSolutionThrowsChallengeNoResultException(): void
 	{
 		$recorder = new RecordingClient([
 			new Response(200, [], json_encode([ 'status' => 'solved' ])),
 		]);
 
 		$this->expectException(ChallengeNoResultException::class);
-		$this->clientWith($recorder)->captchas->resolve(task: [ 'type' => 'X' ], captchaProvider: 'nonecap');
+		$this->clientWith($recorder)->captchas->resolve(captchaType: 'turnstile', params: [ 'websiteUrl' => 'u', 'websiteKey' => 'k' ]);
+	}
+
+	public function testContractViolationThrowsChallengeRequestException(): void
+	{
+		$recorder = new RecordingClient([
+			new Response(400, [], json_encode([ 'success' => false, 'error' => 'turnstile için website_key zorunlu' ])),
+		]);
+
+		try {
+			$this->clientWith($recorder)->captchas->resolve(captchaType: 'turnstile', params: [ 'websiteUrl' => 'u' ]);
+			$this->fail('exception bekleniyordu');
+		} catch (ChallengeRequestException $e) {
+			$this->assertStringContainsString('website_key zorunlu', $e->getMessage());
+		}
 	}
 }

@@ -14,8 +14,7 @@ const ChallengeRequestError = require('./challenge-request-error');
 
 // ── Transport düzeyi (src/client.js TRANSPORT_RULES) ─────────────────────────
 
-// Sunucu timeout'u: HTTP 200 + { error: 'timeout' } (captchas) veya
-// { success: false, error: 'timeout' } (emails/numbers).
+// Sunucu timeout'u: HTTP 200 + { success: false, error: 'timeout' } (emails/numbers).
 class ServiceTimeoutError extends ChallengeTimeoutError {
 	constructor(body, meta) {
 		super('İstek zaman aşımına uğradı (servis timeout)', {
@@ -52,8 +51,8 @@ class OperationFailedError extends ChallengeRequestError {
 
 // ── captchas.resolve kuralları ──────────────────────────────────────────────
 
-// nonecap-browser poll-tabanlı timeout: { status: 'timeout' } (sendRequest 'error:timeout'
-// bekler, bu yüzden transport kuralı yakalamaz — burası yakalar).
+// Normalize captcha yanıtı `status: 'timeout'` (sunucu X-Service-Timeout süresi doldu
+// ya da sağlayıcı kendi zaman aşımını bildirdi).
 class CaptchaTimeoutError extends ChallengeTimeoutError {
 	constructor(body) {
 		super('captcha çözümü zaman aşımına uğradı', {
@@ -65,36 +64,25 @@ class CaptchaTimeoutError extends ChallengeTimeoutError {
 	}
 }
 
-// Üç sağlayıcının hata gövdesi tek sınıfta birleşir — gövde şekline göre sağlayıcıyı ayırt eder:
-//   { errorId }                        → capsolver runtime hatası
-//   { code: 'ERROR_...' }              → 2captcha
-//   { status: <solved/ready dışı> }    → nonecap / nonecap-browser
+// Normalize captcha yanıtı `status: 'failed'`: `error.code` sağlayıcının kendi hata kodudur
+// (`ERROR_CAPTCHA_UNSOLVABLE`, `proxy_error`, ...), `captcha_provider` hangi sağlayıcının
+// çözemediğini söyler.
 class CaptchaProviderError extends ChallengeProviderError {
-	constructor(body, meta) {
-		let message, provider, providerCode;
-
-		if (body && body.errorId) {
-			provider = 'capsolver';
-			providerCode = body.errorCode;
-			message = body.errorDescription || `capsolver errorCode ${body.errorCode}`;
-		} else if (body && typeof body.code === 'string' && body.code.startsWith('ERROR_')) {
-			provider = '2captcha';
-			providerCode = body.code;
-			message = `2captcha: ${body.code}`;
-		} else {
-			provider = meta?.captcha_provider ?? null;
-			providerCode = body?.status ?? null;
-			message = `nonecap status: ${body?.status}`;
-		}
-
-		super(message, { service: 'captchas', provider, providerCode, data: body });
+	constructor(body) {
+		const code = body?.error?.code ?? null;
+		super(body?.error?.message || `${body?.captcha_provider ?? 'captcha sağlayıcısı'} çözümü tamamlayamadı`, {
+			service: 'captchas',
+			provider: body?.captcha_provider ?? null,
+			providerCode: code,
+			data: body,
+		});
 	}
 }
 
-// captcha yanıtı geldi ama token/solution yok (catch-all).
+// captcha yanıtı geldi ama `status: 'solved'` + `solution` yok (catch-all).
 class CaptchaNoResultError extends ChallengeNoResultError {
 	constructor(body) {
-		super('captcha yanıtında token/solution yok', { service: 'captchas', data: body });
+		super('captcha yanıtında solution yok', { service: 'captchas', data: body });
 	}
 }
 

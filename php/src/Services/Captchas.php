@@ -9,8 +9,6 @@ use ClearanceRest\Transport;
 
 final class Captchas
 {
-	private const TERMINAL_OK = [ 'solved', 'ready' ];
-
 	public function __construct(
 		private readonly Transport $transport,
 		private readonly string $baseUrl,
@@ -18,88 +16,58 @@ final class Captchas
 	}
 
 	/**
-	 * Sağlayıcıdan bağımsız normalize edilmiş çözüm değeri (bkz. captchas API.md yanıt şekilleri):
-	 *   capsolver AntiTurnstile/ReCaptcha → solution.token (veya gRecaptchaResponse)
-	 *   capsolver ImageToText            → solution.text
-	 *   nonecap-browser                  → token (üst seviye)
-	 *   2captcha (her tip)               → code (üst seviye; "ERROR_..." değilse)
+	 * Normalize çözüm değeri: token üreten tiplerde `solution.token`, görsel tanımada
+	 * `solution.text`; yapısal çözümlerde (geetest, cookies, coordinates) null —
+	 * `$data['solution']`'ı doğrudan oku.
 	 */
 	public static function solutionValue(mixed $data): mixed
 	{
-		if (!is_array($data)) {
-			return null;
-		}
+		$solution = is_array($data) ? ($data['solution'] ?? null) : null;
 
-		$solution = $data['solution'] ?? null;
-		if (is_array($solution)) {
-			$value = $solution['token'] ?? $solution['gRecaptchaResponse'] ?? $solution['text'] ?? null;
-			if ($value !== null) {
-				return $value;
-			}
-		}
-
-		if (($data['token'] ?? null) !== null) {
-			return $data['token'];
-		}
-
-		if (is_string($data['code'] ?? null) && !str_starts_with($data['code'], 'ERROR_')) {
-			return $data['code'];
-		}
-
-		return null;
-	}
-
-	// Üç sağlayıcının (capsolver/2captcha/nonecap) hata gövde şekli farklıdır — bu
-	// eşleştirici hangi sağlayıcının hata döndürdüğünü gövde şeklinden ayırt eder.
-	private static function isProviderError(mixed $data): bool
-	{
-		if (!is_array($data)) {
-			return false;
-		}
-
-		if (!empty($data['errorId'])) {
-			return true;
-		}
-
-		if (is_string($data['code'] ?? null) && str_starts_with($data['code'], 'ERROR_')) {
-			return true;
-		}
-
-		if (is_string($data['status'] ?? null) && !in_array($data['status'], self::TERMINAL_OK, true)) {
-			return true;
-		}
-
-		return false;
+		return is_array($solution) ? ($solution['token'] ?? $solution['text'] ?? null) : null;
 	}
 
 	/**
 	 * Captcha çözüm isteği gönderir ve çözüm gelene kadar bekler.
 	 *
-	 * Başarılıysa ham çözüm gövdesini döner; normalize edilmiş token/metin için
-	 * {@see self::solutionValue()} kullanılır. Başarısız her sonuçta tipli bir
-	 * exception fırlatır:
-	 *   `ChallengeTimeoutException`   — süre doldu (sunucu/istemci deadline veya nonecap status:timeout)
-	 *   `ChallengeProviderException`  — sağlayıcı hata döndürdü / çözemedi (`getProvider()`, `getProviderCode()`)
-	 *   `ChallengeNoResultException`  — yanıt geldi ama token/solution yok
+	 * Yanıt sağlayıcıdan bağımsızdır: `{ jobId, waitedMs, captcha_type, captcha_provider, status,
+	 * solution }`. Başarılıysa bu diziyi döner; normalize token/metin için
+	 * {@see self::solutionValue()} kullanılır. Başarısız her sonuçta tipli bir exception fırlatır:
+	 *   `ChallengeTimeoutException`   — süre doldu (sunucu/istemci deadline veya `status: 'timeout'`)
+	 *   `ChallengeProviderException`  — sağlayıcı hata döndürdü / çözemedi (`getProvider()`, `getProviderCode()` = `error.code`)
+	 *   `ChallengeNoResultException`  — yanıt geldi ama `solution` yok
+	 *   `ChallengeRequestException`   — geçersiz istek (HTTP 4xx: eksik/tanımsız alan, desteklenmeyen tip/sağlayıcı)
 	 *
-	 * @param array<string, mixed> $task sağlayıcıya iletilecek task (Zorunlu)
-	 * @param string $captchaProvider 'capsolver' | '2captcha' | 'nonecap' | 'nonecap-browser'
+	 * @param string $captchaType `recaptcha_v2`, `turnstile`, `hcaptcha`, `image_to_text`, ... (zorunlu)
+	 * @param array<string, mixed> $params tipe özel contract alanları (`websiteUrl`/`website_url`,
+	 *   `websiteKey`, `proxy`, `userAgent`, `image`, `minScore`, ...; bkz. captchas API.md). camelCase
+	 *   anahtarlar snake_case'e çevrilir.
+	 * @param string|null $captchaProvider `capsolver` | `2captcha` | `nonecap` | `nonecap-browser`;
+	 *   verilmezse projenin tip varsayılanı, o da yoksa otomatik seçim
 	 * @return array<string, mixed>
 	 */
-	public function resolve(array $task, string $captchaProvider = 'capsolver', ?int $timeout = null): array
+	public function resolve(string $captchaType, array $params = [], ?string $captchaProvider = null, ?int $timeout = null): array
 	{
 		$url = Transport::buildUrl($this->baseUrl, '/resolve');
 
+		$body = [ 'captcha_type' => $captchaType ];
+		if ($captchaProvider !== null) {
+			$body['captcha_provider'] = $captchaProvider;
+		}
+		foreach ($params as $key => $value) {
+			$body[strtolower((string) preg_replace('/[A-Z]/', '_$0', (string) $key))] = $value;
+		}
+
 		return $this->transport->send($url, [
 			'method' => 'POST',
-			'body' => [ 'task' => $task, 'captcha_provider' => $captchaProvider ],
+			'body' => $body,
 			'timeout' => $timeout,
 			'service' => 'captchas',
-			'meta' => [ 'captcha_provider' => $captchaProvider ],
+			'meta' => [ 'captcha_type' => $captchaType, 'captcha_provider' => $captchaProvider ],
 			'rules' => [
 				[ static fn ($d) => is_array($d) && ($d['status'] ?? null) === 'timeout', CaptchaTimeoutException::class ],
-				[ self::isProviderError(...), CaptchaProviderException::class ],
-				[ static fn ($d) => self::solutionValue($d) !== null, 'ok' ],
+				[ static fn ($d) => is_array($d) && ($d['status'] ?? null) === 'failed', CaptchaProviderException::class ],
+				[ static fn ($d) => is_array($d) && ($d['status'] ?? null) === 'solved' && !empty($d['solution']), 'ok' ],
 				[ static fn () => true, CaptchaNoResultException::class ],
 			],
 		]);

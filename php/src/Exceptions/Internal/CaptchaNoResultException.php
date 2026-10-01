@@ -9,12 +9,12 @@ use ClearanceRest\Exceptions\ChallengeNoResultException;
  * edilmez — çağıran taraf `instanceof ChallengeNoResultException` üzerinden
  * yakalar.
  *
- * Captcha yanıtı geldi ama token/solution yok.
+ * Captcha yanıtı geldi ama `status: 'solved'` + `solution` yok.
  */
 final class CaptchaNoResultException extends ChallengeNoResultException
 {
 	public static function fromBody(mixed $body, array $meta): self
 	{
-		return new self('captcha yanıtında token/solution yok', service: 'captchas', data: $body);
+		return new self('captcha yanıtında solution yok', service: 'captchas', data: $body);
 	}
 }

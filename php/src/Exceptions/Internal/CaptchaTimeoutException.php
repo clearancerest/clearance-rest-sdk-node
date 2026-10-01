@@ -8,8 +8,8 @@ use ClearanceRest\Exceptions\ChallengeTimeoutException;
  * @internal `Captchas::resolve()`'e özgü kural. Bu sınıf export edilmez —
  * çağıran taraf `instanceof ChallengeTimeoutException` üzerinden yakalar.
  *
- * nonecap-browser poll-tabanlı timeout: `{ "status": "timeout" }` (transport
- * kuralı `error: 'timeout'` bekler, bu yüzden onu yakalamaz — burası yakalar).
+ * Normalize captcha yanıtı `status: 'timeout'` (sunucu `X-Service-Timeout` süresi doldu
+ * ya da sağlayıcı kendi zaman aşımını bildirdi).
  */
 final class CaptchaTimeoutException extends ChallengeTimeoutException
 {
