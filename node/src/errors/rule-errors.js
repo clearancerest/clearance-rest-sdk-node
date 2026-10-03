@@ -11,8 +11,9 @@ const ChallengeTimeoutError = require('./challenge-timeout-error');
 const ChallengeProviderError = require('./challenge-provider-error');
 const ChallengeNoResultError = require('./challenge-no-result-error');
 const ChallengeRequestError = require('./challenge-request-error');
+const ChallengePreconditionError = require('./challenge-precondition-error');
 
-// ── Transport düzeyi (src/client.js TRANSPORT_RULES) ─────────────────────────
+// ── Transport düzeyi (src/core/sender.js TRANSPORT_RULES) ────────────────────
 
 // Sunucu timeout'u: HTTP 200 + { success: false, error: 'timeout' } (emails/numbers).
 class ServiceTimeoutError extends ChallengeTimeoutError {
@@ -23,6 +24,18 @@ class ServiceTimeoutError extends ChallengeTimeoutError {
 			data: body,
 			waitedMs: body?.waitedMs,
 			jobId: body?.jobId,
+		});
+	}
+}
+
+// HTTP 412: `If-Match` sürümü güncel sürümle eşleşmiyor; gövdedeki `current_version` taşınır.
+class PreconditionFailedError extends ChallengePreconditionError {
+	constructor(body, meta) {
+		super((body && typeof body === 'object' && body.error) || 'sürüm uyuşmuyor', {
+			service: meta?.service,
+			status: 412,
+			data: body,
+			currentVersion: body?.current_version ?? null,
 		});
 	}
 }
@@ -101,6 +114,7 @@ class WaitNoCodeError extends ChallengeNoResultError {
 
 module.exports = {
 	ServiceTimeoutError,
+	PreconditionFailedError,
 	HttpError,
 	OperationFailedError,
 	CaptchaTimeoutError,

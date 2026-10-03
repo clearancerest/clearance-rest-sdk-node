@@ -53,8 +53,9 @@ final class Transport
 
 	/**
 	 * @param array{
-	 *   method?: 'GET'|'POST',
-	 *   body?: array<string, mixed>|null,
+	 *   method?: 'GET'|'POST'|'PATCH'|'PUT'|'DELETE',
+	 *   body?: array<string, mixed>|object|null,
+	 *   headers?: array<string, string>,
 	 *   timeout?: int|null,
 	 *   service?: string,
 	 *   rules?: array<int, array{0: callable, 1: string}>|null,
@@ -73,7 +74,7 @@ final class Transport
 			? (int) $options['timeout']
 			: $this->defaultTimeoutMs;
 
-		$headers = [ 'X-Service-Timeout' => (string) $serverTimeoutMs ];
+		$headers = [ ...($options['headers'] ?? []), 'X-Service-Timeout' => (string) $serverTimeoutMs ];
 		if ($this->apiKey) {
 			$headers['X-API-Key'] = $this->apiKey;
 		}

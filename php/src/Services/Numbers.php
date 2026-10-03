@@ -4,6 +4,7 @@ namespace ClearanceRest\Services;
 
 use ClearanceRest\Exceptions\ChallengeRequestException;
 use ClearanceRest\Exceptions\Internal\WaitNoCodeException;
+use ClearanceRest\Query;
 use ClearanceRest\Transport;
 
 final class Numbers
@@ -396,5 +397,119 @@ final class Numbers
 	public function downloadApkUrl(): string
 	{
 		return Transport::buildUrl($this->baseUrl, '/providers/mobile/download_apk');
+	}
+
+	/**
+	 * Projenin numara envanterini süzer (`GET /items`): durum, provider, capability, telefon
+	 * numarası ve metadata'ya göre; cursor sayfalı. Yanıt: `['items' => [...], 'next_cursor' => ?string]`.
+	 *
+	 * @param string|string[]|null $status `ACTIVE`, `OFFLINE`, `SIM_REMOVED`, `MOVED`, `RELEASED`, `EXPIRED`, `UNASSIGNED`
+	 * @param string|string[]|null $numberProvider `twilio`, `mobile`, `herosms`
+	 * @param string|string[]|null $capability `sms`, `mms`, `voice`, `fax`
+	 * @param string|null $phoneNumber tam eşleşme (E.164)
+	 * @param array<string, string>|null $metadata `['owner_id' => 'org_1']` → `metadata.owner_id=org_1`
+	 * @param string|string[]|null $metadataAbsent bu metadata anahtarlarını taşımayanlar
+	 * @param int|null $limit 1-200
+	 * @param string|null $cursor önceki yanıtın `next_cursor`'ı
+	 * @return array<string, mixed>
+	 */
+	public function search(
+		array|string|null $status = null,
+		array|string|null $numberProvider = null,
+		array|string|null $capability = null,
+		?string $phoneNumber = null,
+		?array $metadata = null,
+		array|string|null $metadataAbsent = null,
+		?int $limit = null,
+		?string $cursor = null,
+		?int $timeout = null,
+	): array {
+		$params = [
+			'status' => Query::csv($status),
+			'number_provider' => Query::csv($numberProvider),
+			'capability' => Query::csv($capability),
+			'phone_number' => $phoneNumber,
+			'limit' => $limit,
+			'cursor' => $cursor,
+			...Query::metadata($metadata, $metadataAbsent),
+		];
+
+		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/items', $params), [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'numbers',
+		]);
+	}
+
+	/**
+	 * `search`'ü sayfalar arasında öğe öğe dolaşır; cursor'ı kendisi yönetir.
+	 *
+	 * @param string|string[]|null $status
+	 * @param string|string[]|null $numberProvider
+	 * @param string|string[]|null $capability
+	 * @param array<string, string>|null $metadata
+	 * @param string|string[]|null $metadataAbsent
+	 * @return \Generator<int, array<string, mixed>>
+	 */
+	public function iterate(
+		array|string|null $status = null,
+		array|string|null $numberProvider = null,
+		array|string|null $capability = null,
+		?string $phoneNumber = null,
+		?array $metadata = null,
+		array|string|null $metadataAbsent = null,
+		?int $limit = null,
+		?string $cursor = null,
+		?int $timeout = null,
+	): \Generator {
+		yield from Query::paginate(
+			fn (?string $next) => $this->search($status, $numberProvider, $capability, $phoneNumber, $metadata, $metadataAbsent, $limit, $next, $timeout),
+			'items',
+			$cursor,
+		);
+	}
+
+	/**
+	 * Tek numara (`GET /items/:id`). `$id`, `search` öğesindeki `id`'dir (Twilio `providerSid`'i
+	 * de kabul edilir). Yanıt: `['item' => [...]]`; `item['version']` metadata sürümüdür.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function get(string $id, ?int $timeout = null): array
+	{
+		if ($id === '') {
+			throw new ChallengeRequestException('id parametresi zorunludur.', service: 'numbers');
+		}
+
+		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/items/' . rawurlencode($id)), [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'numbers',
+		]);
+	}
+
+	/**
+	 * Numaranın projeye özel metadata'sını JSON Merge Patch ile günceller (`PATCH /items/:id`):
+	 * verilen anahtarlar birleştirilir, değeri `null` olan silinir. `$ifMatch` verilirse yalnızca
+	 * güncel `version` ile eşleşirse uygulanır; aksi halde `ChallengePreconditionException` (HTTP 412,
+	 * `getCurrentVersion()`) fırlar — aynı numarayı iki harici varlığa yarışarak atamayı önler.
+	 *
+	 * @param array<string, mixed> $metadata merge patch (≤ 16 KB, ≤ 5 seviye)
+	 * @param int|string|null $ifMatch beklenen metadata sürümü (`3` ya da `'"3"'`)
+	 * @return array<string, mixed> `['item' => [...]]`
+	 */
+	public function updateMetadata(string $id, array $metadata, int|string|null $ifMatch = null, ?int $timeout = null): array
+	{
+		if ($id === '') {
+			throw new ChallengeRequestException('id parametresi zorunludur.', service: 'numbers');
+		}
+
+		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/items/' . rawurlencode($id)), [
+			'method' => 'PATCH',
+			'body' => [ 'metadata' => Query::object($metadata) ],
+			'headers' => Query::ifMatch($ifMatch),
+			'timeout' => $timeout,
+			'service' => 'numbers',
+		]);
 	}
 }

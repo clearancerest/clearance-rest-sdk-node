@@ -1,6 +1,6 @@
 # clearance-rest/sdk
 
-clearance.rest mikroservisleri (`captchas`, `emails`, `numbers`) için resmi SDK'lar.
+clearance.rest mikroservisleri (`captchas`, `emails`, `numbers`) ve projenin giden `webhooks` abonelikleri için resmi SDK'lar.
 Bu repo iki bağımsız paket barındırır — aynı REST yüzeyini sarmalarlar, birbirine
 bağımlı değildirler:
 
@@ -11,13 +11,15 @@ bağımlı değildirler:
 
 ## Ortak kavramlar
 
-Her iki SDK da aynı üç servisi, aynı auth ve timeout sözleşmesiyle sarar.
+Her iki SDK da aynı servisleri, aynı auth ve timeout sözleşmesiyle sarar.
 
 - **Servisler**: `captchas.resolve` (2captcha/capsolver/nonecap üzerinden, sağlayıcıdan
   bağımsız contract ile captcha çözümü), `emails.wait` + hesap/OAuth yönetimi, `numbers.wait` + geçici/kalıcı
-  numara kiralama (Twilio, Hero SMS, mobile).
-- **Base URL**: varsayılan `https://api.clearance.rest/{captchas,emails,numbers}`;
-  `CLEARANCE_REST_{CAPTCHAS,EMAILS,NUMBERS}_URL` ile (yerel bir Worker'a
+  numara kiralama (Twilio, Hero SMS, mobile); numara ve e-posta hesabı **envanteri** (süzülebilir,
+  cursor sayfalı liste, tekil okuma) ve projeye özel **metadata** (iyimser eşzamanlılık kontrolüyle);
+  `webhooks` ile **giden webhook** abonelikleri ve imza doğrulaması.
+- **Base URL**: varsayılan `https://api.clearance.rest/{captchas,emails,numbers,webhooks}`;
+  `CLEARANCE_REST_{CAPTCHAS,EMAILS,NUMBERS,WEBHOOKS}_URL` ile (yerel bir Worker'a
   yönlendirmek için) ezilebilir.
 - **Auth**: `CLEARANCE_REST_API_KEY` set edilirse her istekte `X-API-Key`
   header'ı olarak gönderilir; set edilmemişse header hiç eklenmez (servis 401 döner).
@@ -37,6 +39,7 @@ Her iki SDK da aynı üç servisi, aynı auth ve timeout sözleşmesiyle sarar.
   | Provider | Harici sağlayıcı (2captcha/capsolver/nonecap) hata döndürdü / çözemedi | `provider`, `providerCode` (sağlayıcının `error.code`'u) |
   | NoResult | İstek başarılı ama beklenen değer yok (kod çıkmadı / token yok) | — |
   | Request | Ağ, HTTP 4xx/5xx (captchas'ta contract ihlali: eksik/tanımsız alan, desteklenmeyen tip/sağlayıcı), geçersiz parametre, çağıran iptali | `status` |
+  | Precondition (Request'in alt sınıfı) | Koşullu metadata güncellemesi reddedildi (HTTP 412): `ifMatch` sürümü güncel değil | `currentVersion` |
 
   Hepsi ortak bir taban sınıftan türer (Node: `ChallengeError`, PHP:
   `ChallengeException`) ve `service` (`captchas`/`emails`/`numbers`), `data` (ham
@@ -48,9 +51,14 @@ Her iki SDK da aynı üç servisi, aynı auth ve timeout sözleşmesiyle sarar.
 Her iki SDK da REST yüzeyinin aynı alt kümesini sarar: `captchas.resolve`;
 `emails.wait/oauthStart/oauthResult/accounts/disconnect`; `numbers.wait/rent/
 rentCheapest/release/list/countries/services/prices/availables/operators/resend/
-claimToken/claimSocketUrl/downloadApkUrl`. Webhook/callback uçları (Twilio/Hero SMS/
-Gmail-Outlook push, mobile verify/me/*) istemciden çağrılmadığı için SDK'larda yer
-almaz.
+claimToken/claimSocketUrl/downloadApkUrl`; envanter ve metadata: `numbers.search/iterate/get/
+updateMetadata`, `emails.searchAccounts/iterateAccounts/getAccount/updateAccountMetadata`;
+`webhooks.eventTypes/createEndpoint/listEndpoints/getEndpoint/updateEndpoint/deleteEndpoint/
+rotateSecret/testEndpoint/listDeliveries/iterateDeliveries/getDelivery/retryDelivery` ve ağ
+isteği yapmayan `webhooks.verifySignature/constructEvent`. Dış platformların çağırdığı webhook/
+callback uçları (Twilio/Hero SMS/Gmail-Outlook push, mobile verify/me/*) istemciden çağrılmadığı
+için SDK'larda yer almaz; `webhooks` servisi bunlardan farklı olarak projenin KENDİ URL'ine
+yapılan giden teslimleri yönetir.
 
 ---
 
@@ -69,16 +77,24 @@ npm install @clearance-rest/sdk
   `AbortSignal` (`timeout + 15sn`). Sunucu ölse ya da ağ sessizce düşse bile istek asla
   süresiz asılı kalmaz — `ChallengeTimeoutError` fırlatılır, otomatik retry yapılmaz.
 - **İptal**: her metod opsiyonel bir `signal` (AbortSignal) alır.
-- **Gözlemlenebilirlik**: `INSPECTOR_URL` set edilirse motor her isteği
+- **Gözlemlenebilirlik**: `INSPECTOR_URL` set edilirse SDK her isteğin yaşam döngüsünü
   `@sqaft/reverse-inspector`'a `service: clearance-rest-sdk` + `op` facet'iyle bildirir
   (istek/yanıt gövdeleri maskesiz, kırpılmadan iletilir). Başarısız sonuçlar tek
   `settled(error)` + `phase: 'domain'` event'i olarak görünür. Çağıran ek facet
   label'ı ekleyebilir (`options.labels` veya `with_labels(...)` — bkz. "Labels").
+- **Cloudflare Workers ve tarayıcı**: aynı paket `fetch` tabanlıdır ve `workerd` / `worker` /
+  `browser` koşullarında ortam değişkeni ve Node modülü kullanmayan girişe yönlenir (bkz.
+  "Cloudflare Workers ve tarayıcı").
+- **Çağrı başına istemci**: `createClient({ apiKey, baseUrl, urls, timeout, fetch, observer,
+  labels })` ortam değişkenine bağlı olmayan, istediğiniz `fetch` ile çalışan örnek üretir.
 
-Tüm HTTP trafiği `@sqaft/reverse-client`'ın motorundan geçer: bağlantı havuzu, gövde
-parse, deklaratif yanıt sınıflandırması (`rules`) ve — `INSPECTOR_URL` set edilmişse —
-`@sqaft/reverse-inspector` monitoring'i buradan gelir. Motor `impit` (native binary)
-kullanır; `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış aynıdır.
+Tüm HTTP trafiği Node'un (ve Workers'ın) `fetch`'inden geçer (`src/core/sender.js`):
+`X-Service-Timeout` + `X-API-Key`, zorunlu istemci deadline'ı, gövde ayrıştırma, deklaratif
+yanıt sınıflandırması (`rules`) ve yaşam döngüsü event'leri orada. TLS doğrulaması açıktır.
+`INSPECTOR_URL` set edilmişse event'ler `@sqaft/reverse-client`'ın `./monitoring` alt-path'indeki
+observer ile (impit'e dokunmadan) inspector'a gönderilir; `with_labels` bağlamı `./labels`
+alt-path'inden gelir. Bu paketler kurulu değilse monitoring yoktur ve `with_labels` yerel bir
+bağlam kullanır. `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış aynıdır.
 
 ### Kullanım
 
@@ -235,6 +251,127 @@ const socketUrl = await clearanceRest.numbers.claimSocketUrl({ label: 'agency-1'
 const apkUrl = clearanceRest.numbers.downloadApkUrl(); // auth gerektirmez, HTTP isteği yapmaz
 ```
 
+#### Numbers ve Emails: envanter, listeleme ve metadata
+
+`numbers.list()` her çağrıda tüm envanteri döner. Envanterin **tek doğruluk kaynağı clearance.rest**
+olacaksa kaynakları süzerek listeleyin; her öğe durumunu, provider'ını ve projenin kendi
+**metadata**'sını (serbest JSON) taşır. Alan adları snake_case'tir. Tam sözleşme: numbers /
+emails `API.md`.
+
+```javascript
+const { numbers, emails } = require('@clearance-rest/sdk');
+
+// Süz + sayfala: yanıt { items, next_cursor }
+const page = await numbers.search({
+  status: ['ACTIVE', 'OFFLINE'],      // ACTIVE, OFFLINE, SIM_REMOVED, MOVED, RELEASED, EXPIRED, UNASSIGNED
+  numberProvider: 'mobile',           // twilio | mobile | herosms
+  capability: 'sms',
+  metadata: { owner_id: 'org_42' },   // metadata.owner_id=org_42 (string eşitliği)
+  metadataAbsent: 'owner_id',         // bu anahtarı taşımayanlar (atanmamış kaynakları bulmak için)
+  limit: 50,
+});
+
+// Tüm sayfaları öğe öğe dolaş (cursor'ı SDK yönetir)
+for await (const item of numbers.iterate({ status: 'ACTIVE' })) {
+  console.log(item.id, item.phone_number, item.status, item.metadata);
+}
+
+// Tekil okuma: item.version metadata sürümüdür
+const { item } = await numbers.get({ id: 'c1aaeac1-...' });
+
+// Metadata: JSON Merge Patch — verilen anahtarlar birleşir, null silinir.
+// ifMatch ile iyimser eşzamanlılık: iki istemci aynı kaynağı yarışarak atamaya çalışırsa biri
+// ChallengePreconditionError (HTTP 412) alır.
+try {
+  await numbers.updateMetadata({ id: item.id, metadata: { owner_id: 'org_43' }, ifMatch: item.version });
+} catch (err) {
+  if (err instanceof ChallengePreconditionError) console.log('başkası değiştirdi, güncel sürüm:', err.currentVersion);
+  else throw err;
+}
+
+// E-posta hesapları: tüm provider'lar (gmail, outlook, cloudflare) tek listede
+const { accounts } = await emails.searchAccounts({ status: 'REAUTH_REQUIRED', emailProvider: ['gmail', 'outlook'] });
+const { account } = await emails.getAccount({ email: 'kullanici@gmail.com' });
+await emails.updateAccountMetadata({ email: account.email, metadata: { owner_id: 'org_42' }, ifMatch: account.version });
+```
+
+Metadata projeye özeldir: bir numara başka projeye taşınınca ya da e-posta hesabı başka projeye
+atanınca yeni projede boş başlar. Mevcut `emails.accounts({ emailProvider })` provider başına
+liste olarak aynen çalışır.
+
+#### Webhooks: giden olay abonelikleri
+
+Numara ve e-posta olaylarını (`number.status_changed`, `number.assigned`, `email_account.status_changed`,
+opt-in `number.sms_received` / `email.received`, ...) polling yerine projenizin URL'ine imzalı HTTP
+POST olarak alın. Teslim en az bir kez ve sırasızdır: olayı bir tetikleyici sayıp gerektiğinde
+kaynağı `get` ile okuyun, tekrarı `event.id` ile ayıklayın. Olay kataloğu ve payload'lar:
+`@clearance-rest/core` `API.md`, numbers / emails `API.md` "Webhook olayları".
+
+```javascript
+const { webhooks } = require('@clearance-rest/sdk');
+
+const { endpoint } = await webhooks.createEndpoint({
+  url: 'https://app.example.com/clearance/webhook',
+  eventTypes: ['number.*', 'email_account.*', 'number.sms_received'], // `*` opt-in olayları kapsamaz
+});
+console.log(endpoint.secret); // whsec_...  yalnızca burada ve rotateSecret'ta döner
+
+await webhooks.testEndpoint({ id: endpoint.id });          // webhook.test teslimi kuyruğa alır
+for await (const d of webhooks.iterateDeliveries({ id: endpoint.id, status: 'failed' })) {
+  await webhooks.retryDelivery({ id: d.id });
+}
+```
+
+Alıcı tarafta **ham gövdeyi ayrıştırmadan** imzayı doğrulayın (HMAC-SHA256, 5 dakika tolerans):
+
+```javascript
+// Hono / Cloudflare Workers
+app.post('/clearance/webhook', async (c) => {
+  const raw = await c.req.text();
+  const event = await webhooks.constructEvent(raw, c.req.raw.headers, c.env.WEBHOOK_SECRET); // geçersizse ChallengeRequestError
+  if (event.type === 'number.assigned') { /* event.data.number.id ... */ }
+  return c.body(null, 204);
+});
+```
+
+`verifySignature(rawBody, headers, secret, { toleranceSec })` yalnızca `true`/`false` döner;
+`headers` bir `Headers`, Node'un `req.headers` nesnesi ya da düz bir nesne olabilir. Web Crypto
+kullandığı için Node ≥ 20, Workers ve tarayıcıda çalışır.
+
+#### Cloudflare Workers ve tarayıcı
+
+`@clearance-rest/sdk`'nın `package.json` `exports`'u `workerd` / `worker` / `browser` koşullarında
+`src/fetch.js`'e yönlenir; Wrangler/esbuild bunu otomatik seçer, ek ayar gerekmez ve `nodejs_compat`
+bayrağı **gerekmez**. Bu giriş ortam değişkeni, Node modülü ve modül düzeyi durum kullanmaz;
+yapılandırma `createClient` ile istek başına verilir (Workers'ta secret'lar `env` binding'inden gelir).
+Tip tanımları pakettedir (`node/types`).
+
+```typescript
+import { createClient, ChallengePreconditionError } from '@clearance-rest/sdk';
+
+export default {
+  async fetch(request: Request, env: { CLEARANCE_REST_API_KEY: string }, ctx: ExecutionContext) {
+    const clearance = createClient({
+      apiKey: env.CLEARANCE_REST_API_KEY,
+      labels: { app: 'my-worker' },
+      // İsteğe bağlı: istek yaşam döngüsü event'lerini kendi log/izleme hattınıza yollayın.
+      observer: { on_settled: (e) => ctx.waitUntil(report(e)) },
+    });
+    const { items } = await clearance.numbers.search({ status: 'ACTIVE', metadata: { owner_id: 'org_42' } });
+    return Response.json(items);
+  },
+};
+```
+
+`createClient` seçenekleri: `apiKey`, `baseUrl` (varsayılan `https://api.clearance.rest`), `urls`
+(servis başına override), `timeout` (`X-Service-Timeout` varsayılanı, ms), `fetch` (varsayılan
+`globalThis.fetch`; transport enjeksiyonu), `observer` (`on_request`/`on_response`/`on_body`/
+`on_error`/`on_settled`; inspector'la aynı event alanları) ve `labels`. Node'da `require('@clearance-rest/sdk')`
+ortam değişkenleriyle yapılandırılan singleton'ları verir; `createClient` orada da kullanılabilir
+(`apiKey`/`baseUrl` verilmezse `CLEARANCE_REST_API_KEY` / `CLEARANCE_REST_URL`). `@clearance-rest/sdk/fetch`
+her ortamda ortam değişkeni okumayan girişi seçtirir. `with_labels` (AsyncLocalStorage), `flush` ve
+`INSPECTOR_URL` bağlantısı yalnızca Node girişindedir.
+
 ---
 
 ## Labels — inspector facet'leri (yalnızca Node)
@@ -272,9 +409,11 @@ await with_labels({ account_id: 'acc_123', mission_code: 'deu' }, async () => {
 });
 ```
 
-`with_labels` `@sqaft/reverse-client`'tan olduğu gibi geçirilir; aynı bağlam motorun
-diğer client'larıyla (ör. tüketici tarafının kendi istekleri) da paylaşıldığı için
-üst katmanda bir kez sarmalamak yeter.
+`with_labels`, `@sqaft/reverse-client` kuruluysa onun `./labels` alt-path'indeki aynı
+AsyncLocalStorage'dır (impit yüklenmez); bu yüzden o paketin kendi client'larıyla (ör. tüketici
+tarafının kendi istekleri) paylaşılan bağlam SDK isteklerine de yansır ve üst katmanda bir kez
+sarmalamak yeter. Paket kurulu değilse yerel bir bağlam kullanılır. Workers/tarayıcı girişinde
+`with_labels` yoktur; label'lar `createClient({ labels })` ve `options.labels` ile verilir.
 
 **Öncelik** (sonraki, öncekini ezer): `with_labels(...)` bağlamı → `options.labels` →
 SDK'nın kendi `op`/`captcha_type`/`captcha_provider`/`email_provider`/`number_provider`/`service` label'ları. Yani çağıran `op`'u ezemez;
@@ -287,7 +426,7 @@ value'lar string'e coerce edilir, `null`/`undefined`/`''` düşer.
 ```javascript
 const {
   emails,
-  ChallengeError, ChallengeTimeoutError, ChallengeNoResultError,
+  ChallengeError, ChallengeTimeoutError, ChallengeNoResultError, ChallengePreconditionError,
 } = require('@clearance-rest/sdk');
 
 try {
@@ -296,6 +435,7 @@ try {
 } catch (err) {
   if (err instanceof ChallengeTimeoutError)      handleTimeout(err.waitedMs);
   else if (err instanceof ChallengeNoResultError) handleNoCode();
+  else if (err instanceof ChallengePreconditionError) reload(err.currentVersion); // metadata sürümü eski
   else if (err instanceof ChallengeError)         handleServiceError(err); // şemsiye
   else throw err;
 }
@@ -303,8 +443,7 @@ try {
 
 ### `resolveOutcome` — kendi domain kuralların
 
-`@sqaft/reverse-client`'ın `resolve_outcome`'u SDK'dan `resolveOutcome` adıyla da export
-edilir. Bir yanıtı deklaratif kurallarla sınıflandırır: ilk eşleşen kural kazanır,
+SDK'nın yanıt sınıflandırıcısı `resolveOutcome` adıyla export edilir. Bir yanıtı deklaratif kurallarla sınıflandırır: ilk eşleşen kural kazanır,
 `[ matchFn, ErrorClass | 'etiket' ]`. Sınıf → `new Class(data)` fırlatılır; herhangi bir
 etiket eşleşirse gövde (`data`) döner. Hiçbiri eşleşmezse `ChallengeError`.
 
@@ -320,17 +459,16 @@ const body = resolveOutcome(response, [
 > **Not:** her kural `[ match, ErrorClass | 'tag' ]` şeklindedir — `match` bir `(data) =>
 > boolean`, ikinci eleman ya fırlatılacak bir `ErrorClass` ya da eşleşince gövdeyi
 > (`data`) döndürecek bir string etikettir. SDK'nın kendi servisleri (`captchas`/`emails`/
-> `numbers`) bu kuralları zaten `sendRequest(url, { rules })` ile **motor içinde**
-> çalıştırıyor; motor içinde çalışınca fırlatılan hata `request_id` korelasyonunu ve
-> `phase: 'domain'` inspector event'ini otomatik alır. `resolveOutcome` / `stampRequestId`
-> yalnızca motor dışından (bir yanıt elde edildikten sonra) elle sınıflandırma yapan
-> çağıranlar için var.
+> `numbers`) bu kuralları zaten kendi istek akışı içinde çalıştırıyor; orada fırlatılan hata
+> `request_id` korelasyonunu ve `phase: 'domain'` inspector event'ini otomatik alır.
+> `resolveOutcome` / `stampRequestId` yalnızca bir yanıt elde edildikten sonra elle
+> sınıflandırma yapan çağıranlar için var.
 
-### `stampRequestId` — motor dışı korelasyon damgası
+### `stampRequestId` — elle sınıflandırmada korelasyon damgası
 
-Motor dışında elle sınıflandırma yapan çağıranlar için: bir hataya, yanıt gövdesinden
-okunan korelasyon kimliğini (`request_id`) elle iğneler — motor içinde çalışan istekler
-bunu otomatik alır, bu fonksiyon yalnızca elle sınıflandırma yapılan yol için var.
+Elle sınıflandırma yapan çağıranlar için: bir hataya, yanıt gövdesinden okunan korelasyon
+kimliğini (`request_id`) elle iğneler — SDK'nın kendi istekleri bunu otomatik alır, bu
+fonksiyon yalnızca elle sınıflandırma yapılan yol için var.
 
 ```javascript
 const { stampRequestId, ChallengeProviderError } = require('@clearance-rest/sdk');
@@ -379,7 +517,7 @@ composer require clearance-rest/sdk:^3.1
 
 ### Özellikler
 
-- **Tek client, üç servis**: `$client->captchas`, `$client->emails`, `$client->numbers`.
+- **Tek client, dört servis**: `$client->captchas`, `$client->emails`, `$client->numbers`, `$client->webhooks`.
 - **Kesin deadline**: `X-Service-Timeout` header'ı + Guzzle `timeout`/`connect_timeout`
   (`timeout + graceMs`). Sunucu ölse ya da ağ sessizce düşse bile istek asla süresiz
   asılı kalmaz — `ChallengeTimeoutException` fırlatılır, otomatik retry yapılmaz.
@@ -390,14 +528,15 @@ composer require clearance-rest/sdk:^3.1
   yakalar, `Client`'a enjekte edilen ham bir Guzzle client'ı (ör. `Http::buildClient()`
   ile üretilse bile) YAKALAMAZ.
 - **Env override**: parametre verilmezse `CLEARANCE_REST_API_KEY` ve
-  `CLEARANCE_REST_{URL,CAPTCHAS_URL,EMAILS_URL,NUMBERS_URL}` ortam değişkenlerine düşer
+  `CLEARANCE_REST_{URL,CAPTCHAS_URL,EMAILS_URL,NUMBERS_URL,WEBHOOKS_URL}` ortam değişkenlerine düşer
   (Node SDK'sıyla aynı isimler).
 
-**Node SDK'sından farklar** (Node/`@sqaft/reverse-client`'a özgü, PHP'de karşılığı yok):
-`signal` (iptal) parametresi, `labels`/`with_labels` (inspector facet'leri),
-`INSPECTOR_URL` monitoring'i, `resolveOutcome`/`stampRequestId`/`flush` yardımcıları.
-Bunların hiçbiri PHP tarafında Laravel/Guzzle ekosisteminde karşılığı olmayan,
-tamamen Node runtime'ına özgü altyapı olduğu için taşınmadı.
+**Node SDK'sından farklar** (Node'a özgü, PHP'de karşılığı yok): `signal` (iptal) parametresi,
+`labels`/`with_labels` (inspector facet'leri), `INSPECTOR_URL` monitoring'i,
+`resolveOutcome`/`stampRequestId`/`flush` yardımcıları, `observer` ve Cloudflare Workers/tarayıcı
+girişi (`createClient`, `fetch` enjeksiyonu). Bunlar Node/Workers runtime'ına özgü altyapı olduğu için
+PHP'ye taşınmadı. Transport enjeksiyonunun PHP karşılığı zaten vardır: `httpClient`
+(`GuzzleHttp\ClientInterface`). Yeni servis metodlarının tamamı iki SDK'da eşit kapsamdadır.
 
 ### Kullanım
 
@@ -489,6 +628,81 @@ $socketUrl = $client->numbers->claimSocketUrl(label: 'agency-1'); // wss://...?m
 $apkUrl = $client->numbers->downloadApkUrl(); // auth gerektirmez, HTTP isteği yapmaz
 ```
 
+#### Numbers ve Emails: envanter, listeleme ve metadata
+
+`numbers->list()` her çağrıda tüm envanteri döner. Envanterin **tek doğruluk kaynağı clearance.rest**
+olacaksa kaynakları süzerek listeleyin; her öğe durumunu, provider'ını ve projenin kendi **metadata**'sını
+(serbest JSON) taşır. Alan adları snake_case'tir (Node SDK'sıyla aynı kapsam ve sözleşme).
+
+```php
+use ClearanceRest\Exceptions\ChallengePreconditionException;
+
+// Süz + sayfala: yanıt ['items' => [...], 'next_cursor' => ?string]
+$page = $client->numbers->search(
+    status: ['ACTIVE', 'OFFLINE'],
+    numberProvider: 'mobile',
+    capability: 'sms',
+    metadata: ['owner_id' => 'org_42'],   // metadata.owner_id=org_42 (string eşitliği)
+    metadataAbsent: 'owner_id',           // bu anahtarı taşımayanlar
+    limit: 50,
+);
+
+// Tüm sayfaları öğe öğe dolaş (cursor'ı SDK yönetir): Generator
+foreach ($client->numbers->iterate(status: 'ACTIVE') as $item) {
+    echo $item['id'], ' ', $item['phone_number'], ' ', $item['status'], PHP_EOL;
+}
+
+$item = $client->numbers->get('c1aaeac1-...')['item']; // $item['version'] metadata sürümüdür
+
+// Metadata: JSON Merge Patch — verilen anahtarlar birleşir, null silinir. ifMatch ile iyimser
+// eşzamanlılık: iki istemci aynı kaynağı yarışarak atamaya çalışırsa biri 412 alır.
+try {
+    $client->numbers->updateMetadata($item['id'], ['owner_id' => 'org_43'], ifMatch: $item['version']);
+} catch (ChallengePreconditionException $e) {
+    $current = $e->getCurrentVersion(); // başkası değiştirdi
+}
+
+// E-posta hesapları: tüm provider'lar (gmail, outlook, cloudflare) tek listede
+$accounts = $client->emails->searchAccounts(status: 'REAUTH_REQUIRED', emailProvider: ['gmail', 'outlook'])['accounts'];
+$account = $client->emails->getAccount('kullanici@gmail.com')['account'];
+$client->emails->updateAccountMetadata($account['email'], ['owner_id' => 'org_42'], ifMatch: $account['version']);
+foreach ($client->emails->iterateAccounts(status: 'CONNECTED') as $a) { /* ... */ }
+```
+
+Metadata projeye özeldir: numara başka projeye taşınınca ya da hesap başka projeye atanınca yeni projede
+boş başlar. Mevcut `emails->accounts($emailProvider)` provider başına liste olarak aynen çalışır.
+
+#### Webhooks: giden olay abonelikleri
+
+Numara ve e-posta olaylarını polling yerine projenizin URL'ine imzalı HTTP POST olarak alın (olay kataloğu
+ve payload'lar: `@clearance-rest/core` `API.md`). Teslim en az bir kez ve sırasızdır; tekrarı `event['id']` ile
+ayıklayın.
+
+```php
+$endpoint = $client->webhooks->createEndpoint(
+    url: 'https://app.example.com/clearance/webhook',
+    eventTypes: ['number.*', 'email_account.*', 'number.sms_received'], // `*` opt-in olayları kapsamaz
+)['endpoint'];
+$secret = $endpoint['secret']; // whsec_...  yalnızca burada ve rotateSecret'ta döner
+
+$client->webhooks->testEndpoint($endpoint['id']);
+foreach ($client->webhooks->iterateDeliveries($endpoint['id'], status: 'failed') as $d) {
+    $client->webhooks->retryDelivery($d['id']);
+}
+```
+
+Alıcı tarafta **ham gövdeyi ayrıştırmadan** imzayı doğrulayın (HMAC-SHA256, 5 dakika tolerans). Doğrulama ağ
+isteği yapmaz, statiktir:
+
+```php
+use ClearanceRest\Services\Webhooks;
+
+// Laravel controller
+$event = Webhooks::constructEvent($request->getContent(), $request->headers->all(), config('services.clearance_rest.webhook_secret'));
+// geçersizse ChallengeRequestException; ya da yalnızca bool: Webhooks::verifySignature($raw, $headers, $secret)
+if ($event['type'] === 'number.assigned') { /* $event['data']['number']['id'] ... */ }
+```
+
 ### PHP hata hiyerarşisi
 
 | Sınıf | Ne zaman | Ek getter'lar |
@@ -497,6 +711,7 @@ $apkUrl = $client->numbers->downloadApkUrl(); // auth gerektirmez, HTTP isteği 
 | `ChallengeProviderException` | Harici sağlayıcı hata döndürdü / çözemedi | `getProvider()`, `getProviderCode()` |
 | `ChallengeNoResultException` | İstek başarılı ama beklenen değer yok | — |
 | `ChallengeRequestException` | Ağ, HTTP 4xx/5xx, geçersiz parametre | `getStatus()` |
+| `ChallengePreconditionException` (Request'in alt sınıfı) | Koşullu metadata güncellemesi reddedildi (HTTP 412): `ifMatch` sürümü güncel değil | `getCurrentVersion()` |
 
 Hepsi `ClearanceRest\Exceptions\ChallengeException`'dan türer; `getService()` ve
 `getData()` (ham yanıt gövdesi) her sınıfta ortaktır.

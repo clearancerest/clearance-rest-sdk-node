@@ -4,6 +4,7 @@ namespace ClearanceRest\Services;
 
 use ClearanceRest\Exceptions\ChallengeRequestException;
 use ClearanceRest\Exceptions\Internal\WaitNoCodeException;
+use ClearanceRest\Query;
 use ClearanceRest\Transport;
 
 final class Emails
@@ -168,6 +169,116 @@ final class Emails
 			'timeout' => $timeout,
 			'service' => 'emails',
 			'meta' => [ 'email_provider' => $emailProvider ],
+		]);
+	}
+
+	/**
+	 * Projenin tüm e-posta hesaplarını süzer (`GET /accounts`): Gmail, Outlook ve Cloudflare
+	 * adresleri tek listede, cursor sayfalı. Yanıt: `['accounts' => [...], 'next_cursor' => ?string]`;
+	 * token alanları asla dönmez. `accounts()` provider başına liste verir, bu uç hepsini birleştirir.
+	 *
+	 * @param string|string[]|null $status `CONNECTED`, `RENEWING`, `REAUTH_REQUIRED`
+	 * @param string|string[]|null $emailProvider `gmail`, `outlook`, `cloudflare`
+	 * @param string|null $email tam eşleşme
+	 * @param array<string, string>|null $metadata `['owner_id' => 'org_1']` → `metadata.owner_id=org_1`
+	 * @param string|string[]|null $metadataAbsent bu metadata anahtarlarını taşımayanlar
+	 * @param int|null $limit 1-200
+	 * @param string|null $cursor önceki yanıtın `next_cursor`'ı
+	 * @return array<string, mixed>
+	 */
+	public function searchAccounts(
+		array|string|null $status = null,
+		array|string|null $emailProvider = null,
+		?string $email = null,
+		?array $metadata = null,
+		array|string|null $metadataAbsent = null,
+		?int $limit = null,
+		?string $cursor = null,
+		?int $timeout = null,
+	): array {
+		$params = [
+			'status' => Query::csv($status),
+			'email_provider' => Query::csv($emailProvider),
+			'email' => $email,
+			'limit' => $limit,
+			'cursor' => $cursor,
+			...Query::metadata($metadata, $metadataAbsent),
+		];
+
+		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/accounts', $params), [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'emails',
+		]);
+	}
+
+	/**
+	 * `searchAccounts`'u sayfalar arasında hesap hesap dolaşır; cursor'ı kendisi yönetir.
+	 *
+	 * @param string|string[]|null $status
+	 * @param string|string[]|null $emailProvider
+	 * @param array<string, string>|null $metadata
+	 * @param string|string[]|null $metadataAbsent
+	 * @return \Generator<int, array<string, mixed>>
+	 */
+	public function iterateAccounts(
+		array|string|null $status = null,
+		array|string|null $emailProvider = null,
+		?string $email = null,
+		?array $metadata = null,
+		array|string|null $metadataAbsent = null,
+		?int $limit = null,
+		?string $cursor = null,
+		?int $timeout = null,
+	): \Generator {
+		yield from Query::paginate(
+			fn (?string $next) => $this->searchAccounts($status, $emailProvider, $email, $metadata, $metadataAbsent, $limit, $next, $timeout),
+			'accounts',
+			$cursor,
+		);
+	}
+
+	/**
+	 * Tek hesap (`GET /accounts/:email`). Yanıt: `['account' => [...]]`; `account['version']`
+	 * metadata sürümüdür.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function getAccount(string $email, ?int $timeout = null): array
+	{
+		if ($email === '') {
+			throw new ChallengeRequestException('email parametresi zorunludur.', service: 'emails');
+		}
+
+		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/accounts/' . rawurlencode($email)), [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'emails',
+		]);
+	}
+
+	/**
+	 * Hesabın projeye özel metadata'sını JSON Merge Patch ile günceller (`PATCH /accounts/:email`):
+	 * verilen anahtarlar birleştirilir, değeri `null` olan silinir. `$ifMatch` verilirse yalnızca güncel
+	 * `version` ile eşleşirse uygulanır; aksi halde `ChallengePreconditionException` (HTTP 412,
+	 * `getCurrentVersion()`) fırlar.
+	 *
+	 * @param array<string, mixed> $metadata merge patch (≤ 16 KB, ≤ 5 seviye)
+	 * @param int|string|null $ifMatch beklenen metadata sürümü (`3` ya da `'"3"'`)
+	 * @return array<string, mixed> `['account' => [...]]`
+	 */
+	public function updateAccountMetadata(string $email, array $metadata, int|string|null $ifMatch = null, ?int $timeout = null): array
+	{
+		if ($email === '') {
+			throw new ChallengeRequestException('email parametresi zorunludur.', service: 'emails');
+		}
+
+		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/accounts/' . rawurlencode($email)), [
+			'method' => 'PATCH',
+			'body' => [ 'metadata' => Query::object($metadata) ],
+			'headers' => Query::ifMatch($ifMatch),
+			'timeout' => $timeout,
+			'service' => 'emails',
 		]);
 	}
 }
