@@ -38,7 +38,7 @@ final class Webhooks
 	private function requireId(string $id): string
 	{
 		if ($id === '') {
-			throw new ChallengeRequestException('id parametresi zorunludur.', service: 'webhooks');
+			throw new ChallengeRequestException('id is required.', service: 'webhooks');
 		}
 
 		return rawurlencode($id);
@@ -213,12 +213,12 @@ final class Webhooks
 	public static function constructEvent(string $rawBody, array $headers, string $secret, int $toleranceSec = self::SIGNATURE_TOLERANCE_SEC, ?int $nowSec = null): array
 	{
 		if (!self::verifySignature($rawBody, $headers, $secret, $toleranceSec, $nowSec)) {
-			throw new ChallengeRequestException('webhook imzası geçersiz', status: 400, service: 'webhooks');
+			throw new ChallengeRequestException('invalid webhook signature', status: 400, service: 'webhooks');
 		}
 
 		$event = json_decode($rawBody, true);
 		if (!is_array($event)) {
-			throw new ChallengeRequestException('webhook gövdesi JSON değil', status: 400, service: 'webhooks');
+			throw new ChallengeRequestException('the webhook body is not JSON', status: 400, service: 'webhooks');
 		}
 
 		return $event;

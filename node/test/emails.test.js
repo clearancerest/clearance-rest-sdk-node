@@ -51,7 +51,7 @@ test('oauthStart: GET /gmail/oauth/start?return_url=&client_state=', async () =>
 	}
 });
 
-test('oauthStart: bilinmeyen provider ChallengeRequestError fırlatır', async () => {
+test('oauthStart: an unknown provider throws ChallengeRequestError', async () => {
 	const sdk = freshSdk({ INSPECTOR_URL: '' });
 	await assert.rejects(
 		() => sdk.emails.oauthStart({ emailProvider: 'yahoo', returnUrl: 'x', clientState: 'y' }),
@@ -76,7 +76,7 @@ test('oauthResult: GET /outlook/oauth/result?token=', async () => {
 	}
 });
 
-test('oauthResult: token zorunludur', async () => {
+test('oauthResult: token is required', async () => {
 	const sdk = freshSdk({ INSPECTOR_URL: '' });
 	await assert.rejects(() => sdk.emails.oauthResult({ emailProvider: 'gmail' }), (e) => e.name === 'ChallengeRequestError');
 });
@@ -120,10 +120,10 @@ test('disconnect: POST /gmail/accounts/disconnect { email }', async () => {
 	}
 });
 
-test('disconnect: hesap bulunamazsa (404) ChallengeRequestError fırlatır, status 404 taşır', async () => {
+test('disconnect: throws ChallengeRequestError if the account is not found (404), carries status 404', async () => {
 	const srv = await listen((req, res) => {
 		res.writeHead(404, { 'content-type': 'application/json' });
-		res.end(JSON.stringify({ success: false, error: 'hesap bulunamadı' }));
+		res.end(JSON.stringify({ success: false, error: 'account not found' }));
 	});
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
@@ -136,7 +136,7 @@ test('disconnect: hesap bulunamazsa (404) ChallengeRequestError fırlatır, stat
 	}
 });
 
-test('disconnect: email zorunludur', async () => {
+test('disconnect: email is required', async () => {
 	const sdk = freshSdk({ INSPECTOR_URL: '' });
 	await assert.rejects(() => sdk.emails.disconnect({ emailProvider: 'gmail' }), (e) => e.name === 'ChallengeRequestError');
 });

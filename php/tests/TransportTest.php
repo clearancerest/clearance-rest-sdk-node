@@ -86,7 +86,7 @@ final class TransportTest extends TestCase
 
 	public function testHttpErrorStatusThrowsChallengeRequestExceptionWithStatus(): void
 	{
-		$recorder = new RecordingClient([ new Response(404, [], json_encode([ 'error' => 'hesap bulunamadı' ])) ]);
+		$recorder = new RecordingClient([ new Response(404, [], json_encode([ 'error' => 'account not found' ])) ]);
 		$transport = new Transport($recorder->client, null);
 
 		try {
@@ -94,7 +94,7 @@ final class TransportTest extends TestCase
 			$this->fail('exception bekleniyordu');
 		} catch (ChallengeRequestException $e) {
 			$this->assertSame(404, $e->getStatus());
-			$this->assertSame('hesap bulunamadı', $e->getMessage());
+			$this->assertSame('account not found', $e->getMessage());
 		}
 	}
 

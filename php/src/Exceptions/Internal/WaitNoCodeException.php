@@ -16,8 +16,8 @@ final class WaitNoCodeException extends ChallengeNoResultException
 {
 	public static function fromBody(mixed $body, array $meta): self
 	{
-		$kind = ($meta['service'] ?? null) === 'numbers' ? 'SMS' : 'e-posta';
+		$kind = ($meta['service'] ?? null) === 'numbers' ? 'SMS' : 'email';
 
-		return new self("eşleşen {$kind} bulundu ama codeRegex bir kod çıkaramadı", service: $meta['service'] ?? null, data: $body);
+		return new self("a matching {$kind} was found but codeRegex could not extract a code", service: $meta['service'] ?? null, data: $body);
 	}
 }

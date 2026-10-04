@@ -15,7 +15,7 @@ final class ServiceTimeoutException extends ChallengeTimeoutException
 	public static function fromBody(mixed $body, array $meta): self
 	{
 		return new self(
-			'İstek zaman aşımına uğradı (servis timeout)',
+			'The request timed out (service timeout)',
 			status: $meta['status'] ?? 200,
 			data: $body,
 			service: $meta['service'] ?? null,

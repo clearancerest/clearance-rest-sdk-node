@@ -24,7 +24,7 @@ function resolveOutcome(data, rules, ctx = {}) {
 	} catch (err) {
 		if (err && err.name === 'UnmatchedOutcomeError') {
 			// Hiçbir kural eşleşmezse SDK'nın kendi taban hatasını fırlat.
-			throw stampRequestId(new ChallengeError('beklenmeyen challenge yanıtı', { service: ctx.service, data }), data);
+			throw stampRequestId(new ChallengeError('unexpected challenge response', { service: ctx.service, data }), data);
 		}
 		throw stampRequestId(err, data);
 	}

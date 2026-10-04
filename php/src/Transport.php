@@ -100,10 +100,10 @@ final class Transport
 			$waitedMs = (int) ((microtime(true) - $startedAt) * 1000);
 
 			if ($this->isTimeout($e)) {
-				throw new ChallengeTimeoutException('İstek zaman aşımına uğradı (istemci deadline)', service: $service, waitedMs: $waitedMs);
+				throw new ChallengeTimeoutException('The request timed out (client deadline)', service: $service, waitedMs: $waitedMs);
 			}
 
-			throw new ChallengeRequestException("Ağ isteği başarısız oldu: {$e->getMessage()}", service: $service);
+			throw new ChallengeRequestException("The network request failed: {$e->getMessage()}", service: $service);
 		}
 
 		$status = $response->getStatusCode();

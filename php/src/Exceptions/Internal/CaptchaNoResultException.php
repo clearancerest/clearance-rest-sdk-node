@@ -15,6 +15,6 @@ final class CaptchaNoResultException extends ChallengeNoResultException
 {
 	public static function fromBody(mixed $body, array $meta): self
 	{
-		return new self('captcha yanıtında solution yok', service: 'captchas', data: $body);
+		return new self('the captcha response has no solution', service: 'captchas', data: $body);
 	}
 }

@@ -19,7 +19,7 @@ function getObserver() {
 			service: 'clearance-rest-sdk',
 		});
 	} catch (err) {
-		console.error('[clearance-rest-sdk] inspector monitoring kurulamadı:', err.message);
+		console.error('[clearance-rest-sdk] inspector monitoring could not be set up:', err.message);
 		return undefined;
 	}
 	return observer;

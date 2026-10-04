@@ -107,10 +107,10 @@ final class Numbers
 
 		if ($numberProvider === 'herosms') {
 			if (empty($body['service'])) {
-				throw new ChallengeRequestException('service parametresi zorunludur.', service: 'numbers');
+				throw new ChallengeRequestException('service is required.', service: 'numbers');
 			}
 			if (!isset($body['country']) || $body['country'] === '') {
-				throw new ChallengeRequestException('country parametresi zorunludur.', service: 'numbers');
+				throw new ChallengeRequestException('country is required.', service: 'numbers');
 			}
 		}
 
@@ -210,7 +210,7 @@ final class Numbers
 	public function prices(int|string $country, string $service, string $numberProvider = 'herosms', ?int $timeout = null): array
 	{
 		if ($country === '' || $service === '') {
-			throw new ChallengeRequestException('country ve service parametreleri zorunludur.', service: 'numbers');
+			throw new ChallengeRequestException('country and service are required.', service: 'numbers');
 		}
 
 		$url = Transport::buildUrl($this->baseUrl, "/providers/{$numberProvider}/prices", [ 'country' => $country, 'service' => $service ]);
@@ -247,7 +247,7 @@ final class Numbers
 		$price = $priceResponse['prices'] ?? null;
 
 		if (empty($price) || empty($price['count'])) {
-			throw new ChallengeRequestException('Bu ülke/servis için stokta numara yok.', service: 'numbers', data: $price);
+			throw new ChallengeRequestException('No numbers in stock for this country/service.', service: 'numbers', data: $price);
 		}
 
 		return $this->rent(
@@ -478,7 +478,7 @@ final class Numbers
 	public function get(string $id, ?int $timeout = null): array
 	{
 		if ($id === '') {
-			throw new ChallengeRequestException('id parametresi zorunludur.', service: 'numbers');
+			throw new ChallengeRequestException('id is required.', service: 'numbers');
 		}
 
 		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/items/' . rawurlencode($id)), [
@@ -501,7 +501,7 @@ final class Numbers
 	public function updateMetadata(string $id, array $metadata, int|string|null $ifMatch = null, ?int $timeout = null): array
 	{
 		if ($id === '') {
-			throw new ChallengeRequestException('id parametresi zorunludur.', service: 'numbers');
+			throw new ChallengeRequestException('id is required.', service: 'numbers');
 		}
 
 		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/items/' . rawurlencode($id)), [

@@ -18,7 +18,7 @@ const ChallengePreconditionError = require('./challenge-precondition-error');
 // Sunucu timeout'u: HTTP 200 + { success: false, error: 'timeout' } (emails/numbers).
 class ServiceTimeoutError extends ChallengeTimeoutError {
 	constructor(body, meta) {
-		super('İstek zaman aşımına uğradı (servis timeout)', {
+		super('The request timed out (service timeout)', {
 			service: meta?.service,
 			status: meta?.status ?? 200,
 			data: body,
@@ -31,7 +31,7 @@ class ServiceTimeoutError extends ChallengeTimeoutError {
 // HTTP 412: `If-Match` sürümü güncel sürümle eşleşmiyor; gövdedeki `current_version` taşınır.
 class PreconditionFailedError extends ChallengePreconditionError {
 	constructor(body, meta) {
-		super((body && typeof body === 'object' && body.error) || 'sürüm uyuşmuyor', {
+		super((body && typeof body === 'object' && body.error) || 'version mismatch', {
 			service: meta?.service,
 			status: 412,
 			data: body,
@@ -46,7 +46,7 @@ class HttpError extends ChallengeRequestError {
 		const message =
 			(body && typeof body === 'object' && body.error) ||
 			(typeof body === 'string' && body) ||
-			`HTTP Hatası: ${meta?.status}`;
+			`HTTP error: ${meta?.status}`;
 		super(message, { service: meta?.service, status: meta?.status, data: body });
 	}
 }
@@ -54,7 +54,7 @@ class HttpError extends ChallengeRequestError {
 // HTTP 2xx ama { success: false }.
 class OperationFailedError extends ChallengeRequestError {
 	constructor(body, meta) {
-		super((body && body.error) || 'İşlem başarısız oldu', {
+		super((body && body.error) || 'The operation failed', {
 			service: meta?.service,
 			status: meta?.status,
 			data: body,
@@ -68,7 +68,7 @@ class OperationFailedError extends ChallengeRequestError {
 // ya da sağlayıcı kendi zaman aşımını bildirdi).
 class CaptchaTimeoutError extends ChallengeTimeoutError {
 	constructor(body) {
-		super('captcha çözümü zaman aşımına uğradı', {
+		super('The captcha solve timed out', {
 			service: 'captchas',
 			data: body,
 			waitedMs: body?.waitedMs,
@@ -83,7 +83,7 @@ class CaptchaTimeoutError extends ChallengeTimeoutError {
 class CaptchaProviderError extends ChallengeProviderError {
 	constructor(body) {
 		const code = body?.error?.code ?? null;
-		super(body?.error?.message || `${body?.captcha_provider ?? 'captcha sağlayıcısı'} çözümü tamamlayamadı`, {
+		super(body?.error?.message || `${body?.captcha_provider ?? 'captcha provider'} could not complete the solve`, {
 			service: 'captchas',
 			provider: body?.captcha_provider ?? null,
 			providerCode: code,
@@ -95,7 +95,7 @@ class CaptchaProviderError extends ChallengeProviderError {
 // captcha yanıtı geldi ama `status: 'solved'` + `solution` yok (catch-all).
 class CaptchaNoResultError extends ChallengeNoResultError {
 	constructor(body) {
-		super('captcha yanıtında solution yok', { service: 'captchas', data: body });
+		super('the captcha response has no solution', { service: 'captchas', data: body });
 	}
 }
 
@@ -104,8 +104,8 @@ class CaptchaNoResultError extends ChallengeNoResultError {
 // Eşleşen e-posta/SMS bulundu ama code_regex bir kod çıkaramadı (requireCode:true iken).
 class WaitNoCodeError extends ChallengeNoResultError {
 	constructor(body, meta) {
-		const kind = meta?.service === 'numbers' ? 'SMS' : 'e-posta';
-		super(`eşleşen ${kind} bulundu ama code_regex bir kod çıkaramadı`, {
+		const kind = meta?.service === 'numbers' ? 'SMS' : 'email';
+		super(`a matching ${kind} was found but code_regex could not extract a code`, {
 			service: meta?.service,
 			data: body,
 		});

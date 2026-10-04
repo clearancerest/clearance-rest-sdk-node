@@ -15,7 +15,7 @@ function recorder(respond) {
 	return { calls, fetch };
 }
 
-test('createClient: apiKey, varsayılan timeout ve baseUrl; servis URL\'leri ezilebilir', async () => {
+test('createClient: apiKey, default timeout and baseUrl; service URLs can be overridden', async () => {
 	const { calls, fetch } = recorder(() => ({ body: { success: true, items: [], next_cursor: null } }));
 	const client = createClient({ apiKey: 'cr_live_x', baseUrl: 'https://example.test/', timeout: 5000, fetch, urls: { emails: 'http://localhost:8787/emails' } });
 
@@ -28,7 +28,7 @@ test('createClient: apiKey, varsayılan timeout ve baseUrl; servis URL\'leri ezi
 	assert.equal(calls[1].url, 'http://localhost:8787/emails/accounts');
 });
 
-test('createClient: çağrı başına timeout varsayılanı ezer; apiKey yoksa başlık eklenmez', async () => {
+test('createClient: a per-call timeout overrides the default; no header is added without an apiKey', async () => {
 	const saved = process.env.CLEARANCE_REST_API_KEY;
 	delete process.env.CLEARANCE_REST_API_KEY;
 	try {
@@ -42,7 +42,7 @@ test('createClient: çağrı başına timeout varsayılanı ezer; apiKey yoksa b
 	}
 });
 
-test('numbers.search: süzgeçler sorguya çevrilir (dizi → virgüllü, metadata.<anahtar>)', async () => {
+test('numbers.search: filters are converted to a query (array → comma-separated, metadata.<key>)', async () => {
 	const { calls, fetch } = recorder(() => ({ body: { success: true, items: [] } }));
 	const client = createClient({ apiKey: 'k', fetch });
 
@@ -72,7 +72,7 @@ test('numbers.search: süzgeçler sorguya çevrilir (dizi → virgüllü, metada
 	});
 });
 
-test('numbers.iterate: cursor\'ı kendisi yönetir ve tüm öğeleri sırayla verir', async () => {
+test('numbers.iterate: manages the cursor itself and yields all items in order', async () => {
 	const pages = { undefined: { items: [ { id: 'a' }, { id: 'b' } ], next_cursor: 'c1' }, c1: { items: [ { id: 'c' } ], next_cursor: null } };
 	const { calls, fetch } = recorder((call) => ({ body: { success: true, ...pages[new URL(call.url).searchParams.get('cursor') ?? 'undefined'] } }));
 	const client = createClient({ apiKey: 'k', fetch });
@@ -85,7 +85,7 @@ test('numbers.iterate: cursor\'ı kendisi yönetir ve tüm öğeleri sırayla ve
 	assert.equal(new URL(calls[1].url).searchParams.get('status'), 'ACTIVE');
 });
 
-test('numbers.get / updateMetadata: yol, gövde ve If-Match başlığı', async () => {
+test('numbers.get / updateMetadata: path, body and If-Match header', async () => {
 	const { calls, fetch } = recorder(() => ({ body: { success: true, item: { id: 'n1', version: 4 } } }));
 	const client = createClient({ apiKey: 'k', fetch });
 
@@ -106,7 +106,7 @@ test('numbers.get / updateMetadata: yol, gövde ve If-Match başlığı', async 
 	assert.equal(calls[3].headers['If-Match'], '"7"');
 });
 
-test('numbers: eksik id ve metadata ağa çıkmadan ChallengeRequestError', async () => {
+test('numbers: a missing id and metadata throw ChallengeRequestError without going to the network', async () => {
 	const { calls, fetch } = recorder(() => ({}));
 	const client = createClient({ apiKey: 'k', fetch });
 	await assert.rejects(client.numbers.get({}), ChallengeRequestError);
@@ -115,8 +115,8 @@ test('numbers: eksik id ve metadata ağa çıkmadan ChallengeRequestError', asyn
 	assert.equal(calls.length, 0);
 });
 
-test('HTTP 412: ChallengePreconditionError (ChallengeRequestError alt sınıfı), currentVersion taşır', async () => {
-	const { fetch } = recorder(() => ({ status: 412, body: { success: false, error: 'sürüm uyuşmuyor', current_version: 9 } }));
+test('HTTP 412: ChallengePreconditionError (a ChallengeRequestError subclass), carries currentVersion', async () => {
+	const { fetch } = recorder(() => ({ status: 412, body: { success: false, error: 'version mismatch', current_version: 9 } }));
 	const client = createClient({ apiKey: 'k', fetch });
 
 	await assert.rejects(client.numbers.updateMetadata({ id: 'n1', metadata: { a: 1 }, ifMatch: 1 }), (err) => {
@@ -125,7 +125,7 @@ test('HTTP 412: ChallengePreconditionError (ChallengeRequestError alt sınıfı)
 		assert.ok(err instanceof ChallengeError);
 		assert.equal(err.currentVersion, 9);
 		assert.equal(err.status, 412);
-		assert.equal(err.message, 'sürüm uyuşmuyor');
+		assert.equal(err.message, 'version mismatch');
 		return true;
 	});
 });
@@ -161,14 +161,14 @@ test('emails.searchAccounts / getAccount / updateAccountMetadata / iterateAccoun
 	await assert.rejects(client.emails.getAccount({}), ChallengeRequestError);
 });
 
-test('mevcut emails.accounts provider başına liste olarak değişmeden çalışır', async () => {
+test('the existing emails.accounts keeps working unchanged as a per-provider list', async () => {
 	const { calls, fetch } = recorder(() => ({ body: { success: true, accounts: [] } }));
 	const client = createClient({ apiKey: 'k', fetch });
 	await client.emails.accounts({ emailProvider: 'gmail' });
 	assert.equal(calls[0].url, 'https://api.clearance.rest/emails/gmail/accounts');
 });
 
-test('webhooks: uç nokta yönetimi doğru yöntem, yol ve gövdeyle çağrılır', async () => {
+test('webhooks: endpoint management is called with the right method, path and body', async () => {
 	const { calls, fetch } = recorder(() => ({ body: { success: true } }));
 	const client = createClient({ apiKey: 'k', fetch });
 
@@ -203,7 +203,7 @@ test('webhooks: uç nokta yönetimi doğru yöntem, yol ve gövdeyle çağrılı
 	await assert.rejects(client.webhooks.getEndpoint({}), ChallengeRequestError);
 });
 
-test('webhooks.iterateDeliveries sayfalar arasında dolaşır', async () => {
+test('webhooks.iterateDeliveries walks across pages', async () => {
 	const { fetch } = recorder((call) => {
 		const cursor = new URL(call.url).searchParams.get('cursor');
 		return { body: { success: true, deliveries: cursor ? [ { id: 'd2' } ] : [ { id: 'd1' } ], next_cursor: cursor ? null : 'c1' } };
@@ -220,7 +220,7 @@ const SECRET = 'whsec_test_secret';
 const BODY = '{"id":"evt_1","type":"number.assigned","created_at":1,"data":{"number":{"id":"n1"}}}';
 const sign = (secret, t, body) => `v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
 
-test('webhooks.verifySignature: geçerli imza, farklı başlık biçimleri', async () => {
+test('webhooks.verifySignature: a valid signature, different header formats', async () => {
 	const { webhooks } = createClient({ apiKey: 'k' });
 	const t = Math.floor(Date.now() / 1000);
 	const signature = sign(SECRET, t, BODY);
@@ -232,7 +232,7 @@ test('webhooks.verifySignature: geçerli imza, farklı başlık biçimleri', asy
 	assert.equal(await webhooks.verifySignature(BODY, new Headers({ 'x-webhook-timestamp': String(t), 'x-webhook-signature': signature }), SECRET), true);
 });
 
-test('webhooks.verifySignature: kurcalanmış gövde, yanlış secret, eski zaman damgası ve eksik başlık reddedilir', async () => {
+test('webhooks.verifySignature: a tampered body, a wrong secret, an old timestamp and a missing header are rejected', async () => {
 	const { webhooks } = createClient({ apiKey: 'k' });
 	const t = Math.floor(Date.now() / 1000);
 	const headers = { 'x-webhook-timestamp': String(t), 'x-webhook-signature': sign(SECRET, t, BODY) };
@@ -246,7 +246,7 @@ test('webhooks.verifySignature: kurcalanmış gövde, yanlış secret, eski zama
 	assert.equal(await webhooks.verifySignature(BODY, { 'x-webhook-timestamp': String(old), 'x-webhook-signature': sign(SECRET, old, BODY) }, SECRET, { toleranceSec: 600 }), true);
 });
 
-test('webhooks.constructEvent: geçerli imzada olayı döner, geçersizde ChallengeRequestError', async () => {
+test('webhooks.constructEvent: returns the event with a valid signature, ChallengeRequestError with an invalid one', async () => {
 	const { webhooks } = createClient({ apiKey: 'k' });
 	const t = Math.floor(Date.now() / 1000);
 	const event = await webhooks.constructEvent(BODY, { 'x-webhook-timestamp': String(t), 'x-webhook-signature': sign(SECRET, t, BODY) }, SECRET);

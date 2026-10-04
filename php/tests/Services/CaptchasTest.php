@@ -116,14 +116,14 @@ final class CaptchasTest extends TestCase
 	public function testContractViolationThrowsChallengeRequestException(): void
 	{
 		$recorder = new RecordingClient([
-			new Response(400, [], json_encode([ 'success' => false, 'error' => 'turnstile için website_key zorunlu' ])),
+			new Response(400, [], json_encode([ 'success' => false, 'error' => 'website_key is required for turnstile' ])),
 		]);
 
 		try {
 			$this->clientWith($recorder)->captchas->resolve(captchaType: 'turnstile', params: [ 'websiteUrl' => 'u' ]);
 			$this->fail('exception bekleniyordu');
 		} catch (ChallengeRequestException $e) {
-			$this->assertStringContainsString('website_key zorunlu', $e->getMessage());
+			$this->assertStringContainsString('website_key is required', $e->getMessage());
 		}
 	}
 }

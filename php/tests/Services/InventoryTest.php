@@ -120,7 +120,7 @@ final class InventoryTest extends TestCase
 
 	public function testPreconditionFailedIsTypedAndCarriesCurrentVersion(): void
 	{
-		$recorder = new RecordingClient([ $this->json([ 'success' => false, 'error' => 'sürüm uyuşmuyor', 'current_version' => 9 ], 412) ]);
+		$recorder = new RecordingClient([ $this->json([ 'success' => false, 'error' => 'version mismatch', 'current_version' => 9 ], 412) ]);
 
 		try {
 			$this->clientWith($recorder)->numbers->updateMetadata('n1', [ 'a' => 1 ], ifMatch: 1);
@@ -129,7 +129,7 @@ final class InventoryTest extends TestCase
 			$this->assertInstanceOf(ChallengeRequestException::class, $e);
 			$this->assertSame(9, $e->getCurrentVersion());
 			$this->assertSame(412, $e->getStatus());
-			$this->assertSame('sürüm uyuşmuyor', $e->getMessage());
+			$this->assertSame('version mismatch', $e->getMessage());
 		}
 	}
 

@@ -30,7 +30,7 @@ function listen(handler) {
 	});
 }
 
-test('X-Service-Timeout + X-API-Key header gönderilir', async () => {
+test('X-Service-Timeout + X-API-Key header is sent', async () => {
 	let seen;
 	const srv = await listen((req, res) => {
 		seen = req.headers;
@@ -49,7 +49,7 @@ test('X-Service-Timeout + X-API-Key header gönderilir', async () => {
 	}
 });
 
-test('CLEARANCE_REST_API_KEY yoksa header eklenmez', async () => {
+test('no header is added without CLEARANCE_REST_API_KEY', async () => {
 	let seen;
 	const srv = await listen((req, res) => {
 		seen = req.headers;
@@ -65,7 +65,7 @@ test('CLEARANCE_REST_API_KEY yoksa header eklenmez', async () => {
 	}
 });
 
-test('sunucu {error:"timeout"} → ChallengeTimeoutError', async () => {
+test('server {error:"timeout"} → ChallengeTimeoutError', async () => {
 	const srv = await listen((req, res) => {
 		res.writeHead(200, { 'content-type': 'application/json' });
 		res.end(JSON.stringify({ success: false, error: 'timeout', waitedMs: 4000 }));
@@ -81,7 +81,7 @@ test('sunucu {error:"timeout"} → ChallengeTimeoutError', async () => {
 	}
 });
 
-test('istemci deadline devrede: sunucu hiç yanıtlamaz → makul sürede hata', async () => {
+test('client deadline in effect: the server never responds → an error in a reasonable time', async () => {
 	const srv = await listen(() => {}); // asla yanıtlamaz
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
@@ -90,13 +90,13 @@ test('istemci deadline devrede: sunucu hiç yanıtlamaz → makul sürede hata',
 			() => sdk.numbers.wait({ number: '+1', timeout: 100, signal: AbortSignal.timeout(800) }),
 			(err) => err instanceof sdk.ChallengeError,
 		);
-		assert.ok(Date.now() - started < 5000, 'deadline çalışmadı');
+		assert.ok(Date.now() - started < 5000, 'the deadline did not work');
 	} finally {
 		await srv.close();
 	}
 });
 
-test('çağıran AbortSignal ile iptal → ChallengeRequestError', async () => {
+test('cancelled by the caller with AbortSignal → ChallengeRequestError', async () => {
 	const srv = await listen(() => {});
 	try {
 		const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: srv.url, INSPECTOR_URL: '' });
@@ -111,7 +111,7 @@ test('çağıran AbortSignal ile iptal → ChallengeRequestError', async () => {
 	}
 });
 
-test('monitoring: INSPECTOR_URL verilince /api/ingest çağrılır', async () => {
+test('monitoring: /api/ingest is called when INSPECTOR_URL is given', async () => {
 	const batches = [];
 	const inspector = await listen((req, res) => {
 		let b = '';
@@ -135,7 +135,7 @@ test('monitoring: INSPECTOR_URL verilince /api/ingest çağrılır', async () =>
 
 		const events = batches.flatMap((b) => b.events || []);
 		const types = new Set(events.map((e) => e.type));
-		assert.ok(types.has('request'), `request event yok (görülen: ${[...types]})`);
+		assert.ok(types.has('request'), `no request event (seen: ${[...types]})`);
 		assert.ok(types.has('settled'), 'settled event yok');
 		assert.equal(batches[0].service, 'clearance-rest-sdk');
 		const reqEvt = events.find((e) => e.type === 'request');
@@ -177,7 +177,7 @@ async function captureRequestLabels(envExtra, call) {
 	}
 }
 
-test('labels: options.labels inspector event\'ine taşınır, op ezilmez', async () => {
+test('labels: options.labels is carried to the inspector event, op is not overridden', async () => {
 	const labels = await captureRequestLabels({}, (sdk) => sdk.numbers.wait({
 		number: '+1',
 		timeout: 5000,
@@ -188,7 +188,7 @@ test('labels: options.labels inspector event\'ine taşınır, op ezilmez', async
 	assert.equal(labels.op, 'numbers.wait');
 });
 
-test('labels: with_labels bağlamı SDK isteğine merge olur', async () => {
+test('labels: the with_labels context is merged into the SDK request', async () => {
 	const labels = await captureRequestLabels({}, (sdk) => sdk.with_labels(
 		{ account_id: 'acc_456', mission_code: 'fra' },
 		() => sdk.numbers.wait({ number: '+1', timeout: 5000 }),

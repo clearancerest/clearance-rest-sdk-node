@@ -63,7 +63,7 @@ test('rent: POST /providers/herosms/rent, body snake_case + X-API-Key', async ()
 	}
 });
 
-test('rent: herosms zorunlu parametreler istemci tarafında kontrol edilir', async () => {
+test('rent: herosms required parameters are checked on the client side', async () => {
 	const sdk = freshSdk({ INSPECTOR_URL: '' });
 	await assert.rejects(() => sdk.numbers.rent({ country: 6 }), (e) => e.name === 'ChallengeRequestError');
 	await assert.rejects(() => sdk.numbers.rent({ service: 'afp' }), (e) => e.name === 'ChallengeRequestError');
@@ -127,7 +127,7 @@ test('prices: country + service query string', async () => {
 	}
 });
 
-test('rentCheapest: stok kontrolünden sonra maxPrice VERMEDEN rent() çağırır (worker kendi taban fiyatını bulur)', async () => {
+test('rentCheapest: after the stock check calls rent() WITHOUT maxPrice (the worker finds its own base price)', async () => {
 	const seen = [];
 	const srv = await listen((req, res) => {
 		let raw = '';
@@ -162,7 +162,7 @@ test('rentCheapest: stok kontrolünden sonra maxPrice VERMEDEN rent() çağırı
 	}
 });
 
-test('rentCheapest: stok yoksa (count=0) rent() hiç çağrılmadan ChallengeRequestError fırlatır', async () => {
+test('rentCheapest: throws ChallengeRequestError without ever calling rent() when there is no stock (count=0)', async () => {
 	let rentCalled = false;
 	const srv = await listen((req, res) => {
 		if (req.url.startsWith('/providers/herosms/rent')) rentCalled = true;
@@ -204,7 +204,7 @@ test('availables: GET /providers/twilio/availables?country=&sms=&voice=', async 
 	}
 });
 
-test('availables: country zorunludur', async () => {
+test('availables: country is required', async () => {
 	const sdk = freshSdk({ INSPECTOR_URL: '' });
 	await assert.rejects(() => sdk.numbers.availables({}), (e) => e.name === 'ChallengeRequestError');
 });
@@ -248,7 +248,7 @@ test('resend: POST /providers/herosms/resend { sid }', async () => {
 	}
 });
 
-test('resend: sid zorunludur', async () => {
+test('resend: sid is required', async () => {
 	const sdk = freshSdk({ INSPECTOR_URL: '' });
 	await assert.rejects(() => sdk.numbers.resend({}), (e) => e.name === 'ChallengeRequestError');
 });
@@ -275,7 +275,7 @@ test('claimToken: POST /providers/mobile/claim/rest?preview=true { label }', asy
 	}
 });
 
-test('claimSocketUrl: POST /providers/mobile/claim/ticket ile bilet alır, URL yalnızca mobile_claim_ticket taşır', async () => {
+test('claimSocketUrl: gets a ticket with POST /providers/mobile/claim/ticket, the URL carries only mobile_claim_ticket', async () => {
 	let seen;
 	const srv = await listen((req, res) => {
 		let raw = '';
@@ -295,13 +295,13 @@ test('claimSocketUrl: POST /providers/mobile/claim/ticket ile bilet alır, URL y
 		assert.equal(seen.headers['x-api-key'], 'k');
 		assert.deepEqual(seen.body, { label: 'agency-1' });
 		assert.equal(url, `${srv.url.replace(/^http/, 'ws')}/providers/mobile/claim/socket?mobile_claim_ticket=cst_abc`);
-		assert.ok(!url.includes('api_key'), 'URL API anahtarını taşımamalı');
+		assert.ok(!url.includes('api_key'), 'the URL must not carry the API key');
 	} finally {
 		await srv.close();
 	}
 });
 
-test('downloadApkUrl: HTTP isteği yapmadan URL üretir', () => {
+test('downloadApkUrl: builds the URL without making an HTTP request', () => {
 	const sdk = freshSdk({ CLEARANCE_REST_NUMBERS_URL: 'https://api.clearance.rest/numbers', INSPECTOR_URL: '' });
 	assert.equal(sdk.numbers.downloadApkUrl(), 'https://api.clearance.rest/numbers/providers/mobile/download_apk');
 });

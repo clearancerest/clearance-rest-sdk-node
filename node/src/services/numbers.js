@@ -33,7 +33,7 @@ function create({ config, sendRequest }) {
 	 */
 	async function wait(options = {}) {
 		if (!options.number) {
-			throw new ChallengeRequestError('number parametresi zorunludur.', {
+			throw new ChallengeRequestError('number is required.', {
 				service: 'numbers'
 			});
 		}
@@ -129,9 +129,9 @@ function create({ config, sendRequest }) {
 		if (phoneNumber !== undefined) body.phone_number = phoneNumber;
 
 		if (provider === 'herosms') {
-			if (!body.service) throw new ChallengeRequestError('service parametresi zorunludur.', { service: 'numbers' });
+			if (!body.service) throw new ChallengeRequestError('service is required.', { service: 'numbers' });
 			if (body.country === undefined || body.country === null || body.country === '') {
-				throw new ChallengeRequestError('country parametresi zorunludur.', { service: 'numbers' });
+				throw new ChallengeRequestError('country is required.', { service: 'numbers' });
 			}
 		}
 
@@ -160,7 +160,7 @@ function create({ config, sendRequest }) {
 	 */
 	async function release(options = {}) {
 		if (!options.sid) {
-			throw new ChallengeRequestError('sid parametresi zorunludur.', { service: 'numbers' });
+			throw new ChallengeRequestError('sid is required.', { service: 'numbers' });
 		}
 		return sendRequest(buildUrl(config.numbersUrl, '/release'), {
 			method: 'POST',
@@ -247,10 +247,10 @@ function create({ config, sendRequest }) {
 	async function prices(options = {}) {
 		const provider = options.numberProvider || 'herosms';
 		if (options.country === undefined || options.country === null || options.country === '') {
-			throw new ChallengeRequestError('country parametresi zorunludur.', { service: 'numbers' });
+			throw new ChallengeRequestError('country is required.', { service: 'numbers' });
 		}
 		if (!options.service) {
-			throw new ChallengeRequestError('service parametresi zorunludur.', { service: 'numbers' });
+			throw new ChallengeRequestError('service is required.', { service: 'numbers' });
 		}
 		return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/prices`, { country: options.country, service: options.service }), {
 			method: 'GET',
@@ -279,7 +279,7 @@ function create({ config, sendRequest }) {
 	 */
 	async function availables(options = {}) {
 		if (!options.country) {
-			throw new ChallengeRequestError('country parametresi zorunludur.', { service: 'numbers' });
+			throw new ChallengeRequestError('country is required.', { service: 'numbers' });
 		}
 
 		const params = { country: options.country };
@@ -336,7 +336,7 @@ function create({ config, sendRequest }) {
 	async function resend(options = {}) {
 		const provider = options.numberProvider || 'herosms';
 		if (!options.sid) {
-			throw new ChallengeRequestError('sid parametresi zorunludur.', { service: 'numbers' });
+			throw new ChallengeRequestError('sid is required.', { service: 'numbers' });
 		}
 		return sendRequest(buildUrl(config.numbersUrl, `/providers/${provider}/resend`), {
 			method: 'POST',
@@ -465,7 +465,7 @@ function create({ config, sendRequest }) {
 		});
 
 		if (!price || !price.count) {
-			throw new ChallengeRequestError('Bu ülke/servis için stokta numara yok.', {
+			throw new ChallengeRequestError('No numbers in stock for this country/service.', {
 				service: 'numbers',
 				data: price,
 			});
@@ -534,7 +534,7 @@ function create({ config, sendRequest }) {
 	}
 
 	function requireId(options) {
-		if (!options.id) throw new ChallengeRequestError('id parametresi zorunludur.', { service: 'numbers' });
+		if (!options.id) throw new ChallengeRequestError('id is required.', { service: 'numbers' });
 		return encodeURIComponent(options.id);
 	}
 
@@ -571,7 +571,7 @@ function create({ config, sendRequest }) {
 	async function updateMetadata(options = {}) {
 		const id = requireId(options);
 		if (!options.metadata || typeof options.metadata !== 'object') {
-			throw new ChallengeRequestError('metadata parametresi zorunludur ve bir nesne olmalıdır.', { service: 'numbers' });
+			throw new ChallengeRequestError('metadata is required and must be an object.', { service: 'numbers' });
 		}
 		return sendRequest(buildUrl(config.numbersUrl, `/items/${id}`), {
 			method: 'PATCH',

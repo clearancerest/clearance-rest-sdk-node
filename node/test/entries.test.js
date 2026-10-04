@@ -13,7 +13,7 @@ const LEGACY_ROOT_EXPORTS = [
 	'ChallengeError', 'ChallengeTimeoutError', 'ChallengeProviderError', 'ChallengeNoResultError', 'ChallengeRequestError',
 ];
 
-test('Node girişi: mevcut kök export\'ların hepsi duruyor ve servis metodları korunuyor', () => {
+test('Node entry: all existing root exports are present and service methods are preserved', () => {
 	const sdk = require('../src/index.js');
 	for (const name of LEGACY_ROOT_EXPORTS) assert.ok(name in sdk, `${name} yok`);
 	assert.deepEqual(Object.keys(sdk.numbers).filter((k) => [
@@ -30,12 +30,12 @@ function keysUnder(conditions, specifier = '@clearance-rest/sdk') {
 	return JSON.parse(execFileSync(process.execPath, args, { cwd: root, encoding: 'utf8' }));
 }
 
-test('exports koşulları: workerd / worker / browser fetch girişine, varsayılan Node girişine gider', () => {
+test('exports conditions: workerd / worker / browser go to the fetch entry, the default goes to the Node entry', () => {
 	for (const condition of [ 'workerd', 'worker', 'browser' ]) {
 		const keys = keysUnder([ condition ]);
 		assert.ok(keys.includes('createClient'), `${condition}: createClient yok`);
-		assert.ok(!keys.includes('numbers'), `${condition}: Node singleton'ı sızdı`);
-		assert.ok(!keys.includes('flush'), `${condition}: flush sızdı`);
+		assert.ok(!keys.includes('numbers'), `${condition}: the Node singleton leaked`);
+		assert.ok(!keys.includes('flush'), `${condition}: flush leaked`);
 	}
 	const node = keysUnder([]);
 	assert.ok(node.includes('numbers') && node.includes('flush') && node.includes('createClient'));
@@ -43,25 +43,25 @@ test('exports koşulları: workerd / worker / browser fetch girişine, varsayıl
 	assert.ok(keysUnder([], '@clearance-rest/sdk/fetch').includes('createClient'));
 });
 
-test('exports yalnızca belgelenen yolları açar', () => {
+test('exports exposes only the documented paths', () => {
 	assert.throws(() => keysUnder([], '@clearance-rest/sdk/node/src/index.js'), /ERR_PACKAGE_PATH_NOT_EXPORTED|not exported/);
 });
 
 // Workers/tarayıcıda yüklenecek dosyalar Node'a özgü hiçbir şeye bağımlı olmamalı: ortam değişkeni,
 // `node:*` / çıplak Node çekirdek modülleri, `Buffer`, `process`, ve reverse-client (impit).
-test('çalışma zamanından bağımsız dosyalar Node\'a özgü API kullanmaz', () => {
+test('runtime-independent files do not use Node-specific APIs', () => {
 	const files = [ 'fetch.js', 'outcome.js', ...walk('core'), ...walk('services'), ...walk('errors') ];
 	const forbidden = [
 		[ /\bprocess\./, 'process' ],
 		[ /\bBuffer\b/, 'Buffer' ],
 		[ /require\(\s*['"]node:/, 'node: import' ],
-		[ /require\(\s*['"](fs|os|path|crypto|async_hooks|http|https|net|tls|child_process|stream|util)['"]/, 'Node çekirdek modülü' ],
+		[ /require\(\s*['"](fs|os|path|crypto|async_hooks|http|https|net|tls|child_process|stream|util)['"]/, 'Node core module' ],
 		[ /@sqaft\/reverse-client/, 'reverse-client' ],
 		[ /require\(\s*['"]impit['"]/, 'impit' ],
 	];
 	for (const file of files) {
 		const code = fs.readFileSync(path.join(src, file), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
-		for (const [ pattern, label ] of forbidden) assert.ok(!pattern.test(code), `${file}: ${label} kullanıyor`);
+		for (const [ pattern, label ] of forbidden) assert.ok(!pattern.test(code), `${file}: ${label} uses one`);
 	}
 });
 

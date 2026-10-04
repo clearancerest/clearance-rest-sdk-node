@@ -20,7 +20,7 @@ final class Emails
 	private function requireProvider(string $emailProvider): string
 	{
 		if (!in_array($emailProvider, self::KNOWN_PROVIDERS, true)) {
-			throw new ChallengeRequestException("emailProvider 'gmail' ya da 'outlook' olmalıdır, alınan: {$emailProvider}", service: 'emails');
+			throw new ChallengeRequestException("emailProvider must be 'gmail' or 'outlook', got: {$emailProvider}", service: 'emails');
 		}
 
 		return $emailProvider;
@@ -247,7 +247,7 @@ final class Emails
 	public function getAccount(string $email, ?int $timeout = null): array
 	{
 		if ($email === '') {
-			throw new ChallengeRequestException('email parametresi zorunludur.', service: 'emails');
+			throw new ChallengeRequestException('email is required.', service: 'emails');
 		}
 
 		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/accounts/' . rawurlencode($email)), [
@@ -270,7 +270,7 @@ final class Emails
 	public function updateAccountMetadata(string $email, array $metadata, int|string|null $ifMatch = null, ?int $timeout = null): array
 	{
 		if ($email === '') {
-			throw new ChallengeRequestException('email parametresi zorunludur.', service: 'emails');
+			throw new ChallengeRequestException('email is required.', service: 'emails');
 		}
 
 		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/accounts/' . rawurlencode($email)), [

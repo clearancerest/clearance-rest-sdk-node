@@ -68,10 +68,10 @@ function emit(observer, name, payload) {
 	try {
 		const result = method.call(observer, payload);
 		if (result && typeof result.then === 'function') {
-			result.then(undefined, (err) => console.error(`[observer] on_${name} reddedildi:`, err));
+			result.then(undefined, (err) => console.error(`[observer] on_${name} rejected:`, err));
 		}
 	} catch (err) {
-		console.error(`[observer] on_${name} hata fırlattı:`, err);
+		console.error(`[observer] on_${name} threw:`, err);
 	}
 }
 
@@ -194,12 +194,12 @@ function createSender({ getApiKey, fetch: fetchImpl, getObserver, getLabels, get
 
 			// Ağ / abort / deadline: "bizim deadline'ımız mı, çağıran mı iptal etti" ayrımı burada.
 			if (callerSignal?.aborted) {
-				throw new ChallengeRequestError('İstek çağıran tarafından iptal edildi', { service, data: err, requestId });
+				throw new ChallengeRequestError('The request was cancelled by the caller', { service, data: err, requestId });
 			}
 			if (signal.aborted) {
-				throw new ChallengeTimeoutError('İstek zaman aşımına uğradı (istemci deadline)', { service, waitedMs: Date.now() - startedAt, requestId });
+				throw new ChallengeTimeoutError('The request timed out (client deadline)', { service, waitedMs: Date.now() - startedAt, requestId });
 			}
-			throw new ChallengeRequestError(`Ağ isteği başarısız oldu: ${err.message}`, { service, data: err, requestId });
+			throw new ChallengeRequestError(`The network request failed: ${err.message}`, { service, data: err, requestId });
 		} finally {
 			cleanup();
 		}

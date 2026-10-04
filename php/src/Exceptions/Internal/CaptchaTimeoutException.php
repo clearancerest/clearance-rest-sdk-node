@@ -16,7 +16,7 @@ final class CaptchaTimeoutException extends ChallengeTimeoutException
 	public static function fromBody(mixed $body, array $meta): self
 	{
 		return new self(
-			'captcha çözümü zaman aşımına uğradı',
+			'The captcha solve timed out',
 			service: 'captchas',
 			data: $body,
 			waitedMs: is_array($body) ? ($body['waitedMs'] ?? null) : null,

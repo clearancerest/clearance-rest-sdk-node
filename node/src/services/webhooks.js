@@ -9,7 +9,7 @@ function create({ config, sendRequest }) {
 	const labelsFor = (op, options) => ({ ...options.labels, op });
 
 	function requireId(options) {
-		if (!options.id) throw new ChallengeRequestError('id parametresi zorunludur.', { service: 'webhooks' });
+		if (!options.id) throw new ChallengeRequestError('id is required.', { service: 'webhooks' });
 		return encodeURIComponent(options.id);
 	}
 
