@@ -24,7 +24,7 @@ Node ve PHP SDK'ları aynı servis metodlarını sunar (envanter/metadata: `numb
 
 SDK'nın dışa açık API'si değişirse `updeps graph` ile bulduğun tüketicilerdeki kullanımları kontrol edip güncelle.
 
-Servislerdeki bir end-point değişikliği bu repoya yansıtıldığında `clearance-rest-docs` içindeki SDK sayfalarını (EN + TR) da güncelle.
+Servislerdeki bir end-point değişikliği bu repoya yansıtıldığında `clearance-rest-docs` içindeki SDK sayfalarını da güncelle.
 
 ## Proje
 

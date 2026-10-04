@@ -50,6 +50,6 @@ final class Outcome
 			throw $result::fromBody($body, $meta);
 		}
 
-		throw new ChallengeException('beklenmeyen challenge yanıtı', status: $meta['status'] ?? null, data: $body, service: $meta['service'] ?? null);
+		throw new ChallengeException('unexpected challenge response', status: $meta['status'] ?? null, data: $body, service: $meta['service'] ?? null);
 	}
 }

@@ -12,7 +12,7 @@ function create({ config, sendRequest }) {
 
 	function requireProvider(provider) {
 		if (!KNOWN_PROVIDERS.includes(provider)) {
-			throw new ChallengeRequestError(`emailProvider 'gmail' ya da 'outlook' olmalıdır, alınan: ${provider}`, {
+			throw new ChallengeRequestError(`emailProvider must be 'gmail' or 'outlook', got: ${provider}`, {
 				service: 'emails',
 			});
 		}
@@ -140,7 +140,7 @@ function create({ config, sendRequest }) {
 	async function oauthResult(options = {}) {
 		const provider = requireProvider(options.emailProvider);
 		if (!options.token) {
-			throw new ChallengeRequestError('token parametresi zorunludur.', { service: 'emails' });
+			throw new ChallengeRequestError('token is required.', { service: 'emails' });
 		}
 
 		return sendRequest(buildUrl(config.emailsUrl, `/${provider}/oauth/result`, { token: options.token }), {
@@ -194,7 +194,7 @@ function create({ config, sendRequest }) {
 	async function disconnect(options = {}) {
 		const provider = requireProvider(options.emailProvider);
 		if (!options.email) {
-			throw new ChallengeRequestError('email parametresi zorunludur.', { service: 'emails' });
+			throw new ChallengeRequestError('email is required.', { service: 'emails' });
 		}
 
 		return sendRequest(buildUrl(config.emailsUrl, `/${provider}/accounts/disconnect`), {
@@ -211,7 +211,7 @@ function create({ config, sendRequest }) {
 	// Hesap envanteri: tüm provider'ları (Gmail, Outlook, Cloudflare adresleri) kapsayan birleşik,
 	// süzülebilir ve cursor sayfalı liste (bkz. clearance-rest-emails API.md "GET /emails/accounts").
 	function requireEmail(options) {
-		if (!options.email) throw new ChallengeRequestError('email parametresi zorunludur.', { service: 'emails' });
+		if (!options.email) throw new ChallengeRequestError('email is required.', { service: 'emails' });
 		return encodeURIComponent(options.email);
 	}
 
@@ -288,7 +288,7 @@ function create({ config, sendRequest }) {
 	async function updateAccountMetadata(options = {}) {
 		const email = requireEmail(options);
 		if (!options.metadata || typeof options.metadata !== 'object') {
-			throw new ChallengeRequestError('metadata parametresi zorunludur ve bir nesne olmalıdır.', { service: 'emails' });
+			throw new ChallengeRequestError('metadata is required and must be an object.', { service: 'emails' });
 		}
 		return sendRequest(buildUrl(config.emailsUrl, `/accounts/${email}`), {
 			method: 'PATCH',

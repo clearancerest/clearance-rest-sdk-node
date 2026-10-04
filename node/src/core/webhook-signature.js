@@ -56,12 +56,12 @@ async function verifySignature(rawBody, headers, secret, options = {}) {
  */
 async function constructEvent(rawBody, headers, secret, options = {}) {
 	if (!(await verifySignature(rawBody, headers, secret, options))) {
-		throw new ChallengeRequestError('webhook imzası geçersiz', { service: 'webhooks', status: 400 });
+		throw new ChallengeRequestError('invalid webhook signature', { service: 'webhooks', status: 400 });
 	}
 	try {
 		return JSON.parse(rawBody);
 	} catch (err) {
-		throw new ChallengeRequestError('webhook gövdesi JSON değil', { service: 'webhooks', status: 400, data: err });
+		throw new ChallengeRequestError('the webhook body is not JSON', { service: 'webhooks', status: 400, data: err });
 	}
 }
 

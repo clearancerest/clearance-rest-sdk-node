@@ -14,7 +14,7 @@ final class OperationFailedException extends ChallengeRequestException
 {
 	public static function fromBody(mixed $body, array $meta): self
 	{
-		$message = (is_array($body) && is_string($body['error'] ?? null)) ? $body['error'] : 'İşlem başarısız oldu';
+		$message = (is_array($body) && is_string($body['error'] ?? null)) ? $body['error'] : 'The operation failed';
 
 		return new self($message, status: $meta['status'] ?? null, data: $body, service: $meta['service'] ?? null);
 	}

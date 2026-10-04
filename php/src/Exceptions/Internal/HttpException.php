@@ -18,7 +18,7 @@ final class HttpException extends ChallengeRequestException
 		$message = match (true) {
 			is_array($body) && is_string($body['error'] ?? null) => $body['error'],
 			is_string($body) && $body !== '' => $body,
-			default => 'HTTP Hatası: ' . ($meta['status'] ?? '?'),
+			default => 'HTTP error: ' . ($meta['status'] ?? '?'),
 		};
 
 		return new self($message, status: $meta['status'] ?? null, data: $body, service: $meta['service'] ?? null);

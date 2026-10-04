@@ -20,7 +20,7 @@ final class CaptchaProviderException extends ChallengeProviderException
 		$error = is_array($body) && is_array($body['error'] ?? null) ? $body['error'] : [];
 
 		return new self(
-			$error['message'] ?? (($provider ?? 'captcha sağlayıcısı') . ' çözümü tamamlayamadı'),
+			$error['message'] ?? (($provider ?? 'captcha provider') . ' could not complete the solve'),
 			service: 'captchas',
 			data: $body,
 			provider: $provider,

@@ -56,7 +56,7 @@ const env = ({ api, inspector }) => ({
 	INSPECTOR_KEY: 'k',
 });
 
-test('başarılı istek: request, response, body, settled; label\'lar birleşir (with_labels + servis + op + env)', async () => {
+test('successful request: request, response, body, settled; labels merge (with_labels + service + op + env)', async () => {
 	await withServers((req, res) => json(res, { success: true, numbers: [] }), async (ctx) => {
 		const sdk = freshSdk(env(ctx));
 		await sdk.with_labels({ account_id: 'acc-1', mission_code: 'm1' }, () => sdk.numbers.list({ sync: true }));
@@ -89,8 +89,8 @@ test('başarılı istek: request, response, body, settled; label\'lar birleşir 
 	});
 });
 
-test('kural hatası: error (phase=domain) + settled(error); hata aynı request_id\'yi taşır', async () => {
-	await withServers((req, res) => json(res, { success: false, error: 'numara bu projeye ait değil' }, 404), async (ctx) => {
+test('rule error: error (phase=domain) + settled(error); the error carries the same request_id', async () => {
+	await withServers((req, res) => json(res, { success: false, error: 'the number does not belong to this project' }, 404), async (ctx) => {
 		const sdk = freshSdk(env(ctx));
 		const err = await sdk.numbers.release({ sid: 'x' }).then(() => null, (e) => e);
 		await sdk.flush();
@@ -100,14 +100,14 @@ test('kural hatası: error (phase=domain) + settled(error); hata aynı request_i
 		const errorEvent = ctx.events.find((e) => e.type === 'error');
 		assert.equal(errorEvent.phase, 'domain');
 		assert.equal(errorEvent.error.name, 'ChallengeRequestError');
-		assert.equal(errorEvent.error.message, 'numara bu projeye ait değil');
+		assert.equal(errorEvent.error.message, 'the number does not belong to this project');
 		assert.equal(ctx.events.find((e) => e.type === 'settled').outcome, 'error');
 		assert.equal(err.request_id, errorEvent.request_id);
 		assert.equal(new Set(ctx.events.map((e) => e.request_id)).size, 1);
 	});
 });
 
-test('sunucu timeout\'u (200 + error: timeout) ChallengeTimeoutError olur ve settled(error) yayılır', async () => {
+test('a server timeout (200 + error: timeout) becomes ChallengeTimeoutError and settled(error) is emitted', async () => {
 	await withServers((req, res) => json(res, { success: false, error: 'timeout' }), async (ctx) => {
 		const sdk = freshSdk(env(ctx));
 		await assert.rejects(sdk.emails.wait({ emailAccount: 'a@b.c', timeout: 1000 }), sdk.ChallengeTimeoutError);
@@ -118,7 +118,7 @@ test('sunucu timeout\'u (200 + error: timeout) ChallengeTimeoutError olur ve set
 	});
 });
 
-test('ağ hatası: error (phase=network) + settled(error); ChallengeRequestError request_id taşır', async () => {
+test('network error: error (phase=network) + settled(error); ChallengeRequestError carries request_id', async () => {
 	const events = [];
 	const inspector = await listen((req, res) => {
 		let raw = '';
@@ -142,7 +142,7 @@ test('ağ hatası: error (phase=network) + settled(error); ChallengeRequestError
 	}
 });
 
-test('tüketicinin reverse-client label bağlamı SDK event\'lerine yansır (aynı AsyncLocalStorage)', async () => {
+test('the consumer reverse-client label context is reflected in SDK events (same AsyncLocalStorage)', async () => {
 	await withServers((req, res) => json(res, { success: true }), async (ctx) => {
 		const sdk = freshSdk(env(ctx));
 		const consumer = require('@sqaft/reverse-client/labels');
@@ -155,7 +155,7 @@ test('tüketicinin reverse-client label bağlamı SDK event\'lerine yansır (ayn
 	});
 });
 
-test('INSPECTOR_URL yoksa event yayılmaz ve flush no-op\'tur', async () => {
+test('without INSPECTOR_URL no event is emitted and flush is a no-op', async () => {
 	await withServers((req, res) => json(res, { success: true }), async (ctx) => {
 		const sdk = freshSdk({ ...env(ctx), INSPECTOR_URL: '' });
 		await sdk.numbers.list();
@@ -164,7 +164,7 @@ test('INSPECTOR_URL yoksa event yayılmaz ve flush no-op\'tur', async () => {
 	});
 });
 
-test('createClient({ observer }): kendi observer\'ınız aynı event\'leri alır (Workers\'ta da çalışır)', async () => {
+test('createClient({ observer }): your own observer gets the same events (also works in Workers)', async () => {
 	const { createClient } = require('../src/fetch.js');
 	const seen = [];
 	const observer = new Proxy({}, { get: (_, prop) => (typeof prop === 'string' && prop.startsWith('on_') ? (payload) => seen.push([ prop, payload ]) : undefined) });

@@ -10,7 +10,7 @@ const REPORTED = Symbol.for('sqaft.reverse_client.reported');
 
 class UnmatchedOutcomeError extends Error {
 	constructor(body, meta) {
-		super('Hiçbir outcome kuralı eşleşmedi.');
+		super('No outcome rule matched.');
 		this.name = 'UnmatchedOutcomeError';
 		this.response = body;
 		this.status = meta?.status;

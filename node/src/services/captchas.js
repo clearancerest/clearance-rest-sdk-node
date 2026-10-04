@@ -50,7 +50,7 @@ function create({ config, sendRequest }) {
 	 */
 	async function resolve(options = {}) {
 		if (typeof options.captchaType !== 'string' || !options.captchaType) {
-			throw new ChallengeRequestError('captchaType alanı zorunludur ve bir string olmalıdır.', { service: 'captchas' });
+			throw new ChallengeRequestError('captchaType is required and must be a string.', { service: 'captchas' });
 		}
 
 		const url = buildUrl(config.captchasUrl, '/resolve');

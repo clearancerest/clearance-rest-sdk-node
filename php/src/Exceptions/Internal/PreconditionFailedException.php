@@ -13,7 +13,7 @@ final class PreconditionFailedException extends ChallengePreconditionException
 {
 	public static function fromBody(mixed $body, array $meta): self
 	{
-		$message = is_array($body) && is_string($body['error'] ?? null) ? $body['error'] : 'sürüm uyuşmuyor';
+		$message = is_array($body) && is_string($body['error'] ?? null) ? $body['error'] : 'version mismatch';
 		$version = is_array($body) && isset($body['current_version']) ? (int) $body['current_version'] : null;
 
 		return new self($message, status: 412, data: $body, service: $meta['service'] ?? null, currentVersion: $version);

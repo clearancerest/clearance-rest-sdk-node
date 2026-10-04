@@ -108,7 +108,7 @@ final class EmailsTest extends TestCase
 	public function testDisconnectMissingAccountThrows404(): void
 	{
 		$recorder = new RecordingClient([
-			new Response(404, [], json_encode([ 'success' => false, 'error' => 'hesap bulunamadı' ])),
+			new Response(404, [], json_encode([ 'success' => false, 'error' => 'account not found' ])),
 		]);
 
 		try {

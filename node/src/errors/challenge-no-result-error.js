@@ -8,7 +8,7 @@ const ChallengeError = require('./challenge-error');
 // fırlatılır - çağıran taraf null bir değerle akışa devam edip çok sonra anlamsız
 // bir hataya düşmesin diye.
 module.exports = class ChallengeNoResultError extends ChallengeError {
-	constructor(message = 'Challenge yanıtında beklenen değer yok', options = {}) {
+	constructor(message = 'The challenge response has no expected value', options = {}) {
 		super(message, options);
 		this.name = 'ChallengeNoResultError';
 	}
