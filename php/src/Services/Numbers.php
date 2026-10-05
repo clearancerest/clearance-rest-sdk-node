@@ -72,7 +72,7 @@ final class Numbers
 	 * `numberProvider: 'twilio', phoneNumbers: [...]` geçilebilir.
 	 *
 	 * @param string $numberProvider
-	 * @param string|null $service herosms servis kodu (ör. 'afp' = VFS Global) (herosms'te zorunlu)
+	 * @param string|null $service herosms servis kodu (ör. 'tg' = Telegram) (herosms'te zorunlu)
 	 * @param int|string|null $country herosms sayısal ülke id'si (herosms'te zorunlu)
 	 * @param int|null $quantity kaç numara (1-20); verilirse yanıt her zaman `numbers[]`
 	 * @param float|null $maxPrice aktivasyon başına üst fiyat
@@ -231,7 +231,7 @@ final class Numbers
 	 * numbers servisinde merkezi olarak yapılıyor (bkz. clearance-rest-numbers
 	 * `providers/herosms.js` `requestNumber`); `maxPrice` atlanınca worker devreye girer.
 	 *
-	 * @param string $service herosms servis kodu (ör. 'afp' = VFS Global) (Zorunlu)
+	 * @param string $service herosms servis kodu (ör. 'tg' = Telegram) (Zorunlu)
 	 * @param int|string $country herosms sayısal ülke id'si (Zorunlu)
 	 * @return array<string, mixed> rent()'in döndürdüğü ile aynı şekil (`{ success, number }`)
 	 */

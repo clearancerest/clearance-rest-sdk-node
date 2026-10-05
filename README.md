@@ -195,9 +195,9 @@ Geçici numara kiralama (Hero SMS) ve serbest bırakma. `rent` varsayılan olara
 `numberProvider: 'herosms'` kullanır.
 
 ```javascript
-// Hero SMS'ten VFS Global (afp) için Endonezya (6) numarası kirala
+// Hero SMS'ten Telegram (tg) için Endonezya (6) numarası kirala
 const { number } = await clearanceRest.numbers.rent({
-  service: 'afp',
+  service: 'tg',
   country: 6,
   maxPrice: 0.3,     // Opsiyonel
   operator: 'telkomsel', // Opsiyonel
@@ -231,7 +231,7 @@ const { operators } = await clearanceRest.numbers.operators({ country: 6 });
 
 // prices() + rent() adımlarını tek çağrıda birleştirir: retail fiyatla tek bir
 // numara kiralar.
-const cheapest = await clearanceRest.numbers.rentCheapest({ service: 'afp', country: 6 });
+const cheapest = await clearanceRest.numbers.rentCheapest({ service: 'tg', country: 6 });
 // cheapest: rent()'le aynı şekil -> { success, number }. Stokta numara yoksa
 // (prices().count === 0) rent() hiç çağrılmadan ChallengeRequestError fırlatır.
 ```
@@ -597,7 +597,7 @@ try {
 #### Numbers: `wait` / `rent` / `release` / `list`
 
 ```php
-$number = $client->numbers->rent(service: 'afp', country: 6, maxPrice: 0.3, timeout: 15_000)['number'];
+$number = $client->numbers->rent(service: 'tg', country: 6, maxPrice: 0.3, timeout: 15_000)['number'];
 
 $sms = $client->numbers->wait(number: $number['phoneNumber'], codeRegex: '\d{4,6}', timeout: 120_000);
 
@@ -618,7 +618,7 @@ $services  = $client->numbers->services(country: 6)['services'];
 $prices    = $client->numbers->prices(country: 6, service: 'afp')['prices'];
 $operators = $client->numbers->operators(country: 6)['operators'];
 
-$cheapest = $client->numbers->rentCheapest(service: 'afp', country: 6); // { success, number }
+$cheapest = $client->numbers->rentCheapest(service: 'tg', country: 6); // { success, number }
 
 $client->numbers->resend(sid: $number['sid']); // Hero SMS'ten SMS'i tekrar iste
 

@@ -95,7 +95,7 @@ function create({ config, sendRequest }) {
 	 *
 	 * @param {object} options
 	 * @param {string} [options.numberProvider='herosms']
-	 * @param {string} [options.service] - herosms servis kodu (ör. 'afp' = VFS Global) (herosms'te zorunlu)
+	 * @param {string} [options.service] - herosms servis kodu (ör. 'tg' = Telegram) (herosms'te zorunlu)
 	 * @param {number|string} [options.country] - herosms sayısal ülke id'si (herosms'te zorunlu)
 	 * @param {number} [options.quantity] - kaç numara (1-20); verilirse yanıt her zaman `numbers[]`
 	 * @param {number} [options.maxPrice] - aktivasyon başına üst fiyat (veya max_price)
@@ -439,7 +439,7 @@ function create({ config, sendRequest }) {
 	 *
 	 * @param {object} options
 	 * @param {string} [options.numberProvider='herosms']
-	 * @param {string} options.service - herosms servis kodu (ör. 'afp' = VFS Global) (Zorunlu)
+	 * @param {string} options.service - herosms servis kodu (ör. 'tg' = Telegram) (Zorunlu)
 	 * @param {number|string} options.country - herosms sayısal ülke id'si (Zorunlu)
 	 * @param {string} [options.operator] - operatör filtresi (rent()'e geçirilir)
 	 * @param {string} [options.phoneException] - hariç tutulacak numara önekleri (veya phone_exception)
