@@ -63,6 +63,7 @@ final class Captchas
 			'body' => $body,
 			'timeout' => $timeout,
 			'service' => 'captchas',
+			'labels' => [ 'op' => 'captchas.resolve', 'captcha_type' => $captchaType, 'captcha_provider' => $captchaProvider ],
 			'meta' => [ 'captcha_type' => $captchaType, 'captcha_provider' => $captchaProvider ],
 			'rules' => [
 				[ static fn ($d) => is_array($d) && ($d['status'] ?? null) === 'timeout', CaptchaTimeoutException::class ],

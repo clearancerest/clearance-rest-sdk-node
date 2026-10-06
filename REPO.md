@@ -5,22 +5,23 @@
 
 clearance.rest servisleri (captchas, emails, numbers) ve projenin giden webhook abonelikleri (webhooks) için iki bağımsız SDK:
 
-- `node/` — npm paketi `@clearance-rest/sdk`; `fetch` tabanlıdır (Node ≥ 20, Cloudflare Workers, tarayıcı). Kök export Node girişidir (ortam değişkenli singleton'lar + `createClient`); `package.json` `exports`'ta `workerd` / `worker` / `browser` koşulları ve `./fetch` ortam değişkeni ve Node modülü kullanmayan `src/fetch.js` girişine yönlenir
+- `node/` — npm paketi `@clearance-rest/sdk`; axios tabanlıdır ve tek mantıkla her çalışma zamanında çalışır (Node ≥ 20, Cloudflare Workers, tarayıcı). Tek giriş vardır (ortam değişkenli singleton'lar + `createClient`)
 - `php/` — Composer paketi `clearance-rest/sdk`
 
 İkisi aynı REST yüzeyini, aynı auth (`X-API-Key`) ve timeout (`X-Service-Timeout`) sözleşmesiyle sarar. Birinde yapılan her değişiklik diğerine de yapılmalı; iki SDK her zaman eşit kapsamda kalmalı. Ayrıntılar: `README.md`.
 
 ## Komutlar
 
-- `npm test` — Node SDK (`node/test`; gerçek `node:http` sunucularına ve `fetch` enjekte edilen istemcilere karşı)
+- `npm test` — Node SDK (`node/test`; gerçek `node:http` sunucularına ve `adapter` enjekte edilen istemcilere karşı)
 - `vendor/bin/phpunit` — PHP SDK (`php/tests`)
 
 ## Bağımlılıklar
 
-- Kullandığı: `@sqaft/reverse-client` (yalnızca Node girişi, impit'siz alt-path'ler): `./monitoring` (`INSPECTOR_URL` event gönderimi) ve `./labels` (`with_labels` bağlamı). Kurulu değilse monitoring yoktur ve `with_labels` yerel bağlam kullanır. `src/core`, `src/services`, `src/errors`, `src/fetch.js` Node'a özgü hiçbir şey import etmez (ortam değişkeni, `node:*`, `Buffer`, reverse-client); `node/test/entries.test.js` bunu denetler. Workers/tarayıcı girişine bir şey eklerken bu kural korunmalı.
+- Kullandığı: `@sqaft/inspector-sdk` (Node: `create_inspector`, `with_labels` ve `@sqaft/inspector-sdk/axios` adapter'ı; PHP: `Sqaft\InspectorSdk\Inspector` ve `Labels`) ve axios (Node). `src/core`, `src/services`, `src/errors`, `src/outcome.js` Node'a özgü hiçbir şey kullanmaz (`process`, `node:*`, `Buffer`); `node/test/entries.test.js` bunu denetler, `node/test/runtimes.test.js` `workerd` / `worker` / `browser` koşullarında gerçek istek atar. Ortam değişkeni yalnızca `src/index.js` ve `src/inspector.js`'te `typeof process` korumasıyla okunur. Bu kural korunmalı.
+- PHP `composer.json` `sqaft/inspector-sdk`'yı VCS repository ile alır; Composer yalnızca kök paketin `repositories` alanını okuduğu için bu SDK'yı kullanan projeler (ör. `visa-slots-web`) aynı repository satırını kendi `composer.json`'larına eklemelidir.
 - `node/types` elle yazılmış TypeScript tanımlarıdır; yeni metod, seçenek ya da yanıt alanı eklenince `common.d.ts` de güncellenmeli.
 
-Node ve PHP SDK'ları aynı servis metodlarını sunar (envanter/metadata: `numbers.search|iterate|get|updateMetadata`, `emails.searchAccounts|iterateAccounts|getAccount|updateAccountMetadata`; `webhooks.*` ve imza doğrulaması). Yalnızca Node'a özgü olanlar: `observer`, `with_labels`, `flush`, `INSPECTOR_URL`, Workers/tarayıcı girişi (PHP'de transport enjeksiyonu `httpClient` ile zaten vardır).
+Node ve PHP SDK'ları aynı servis metodlarını, aynı inspector event'lerini ve `op` / provider label'larını sunar (envanter/metadata: `numbers.search|iterate|get|updateMetadata`, `emails.searchAccounts|iterateAccounts|getAccount|updateAccountMetadata`; `webhooks.*` ve imza doğrulaması; `INSPECTOR_URL` / `INSPECTOR_KEY`). Yalnızca Node'a özgü olanlar: `observer`, `flush`, `resolveOutcome` ve `adapter` enjeksiyonu (PHP'de transport enjeksiyonu `httpClient` ile vardır).
 
 SDK'nın dışa açık API'si değişirse `updeps graph` ile bulduğun tüketicilerdeki kullanımları kontrol edip güncelle.
 

@@ -1,14 +1,16 @@
 // SDK'nın tüm HTTP trafiği buradan geçer: `X-Service-Timeout` + `X-API-Key` başlıkları, zorunlu
-// istemci tarafı deadline (AbortSignal), yanıt gövdesinin ayrıştırılması, deklaratif yanıt
-// sınıflandırması (kurallar) ve yaşam döngüsü event'lerinin `observer`'a yayılması.
+// istemci tarafı deadline, yanıt gövdesinin ayrıştırılması, deklaratif yanıt sınıflandırması
+// (kurallar) ve yaşam döngüsü event'lerinin `observer`'a yayılması.
 //
-// Çalışma zamanından bağımsızdır: yalnızca `fetch`, `AbortController`, `TextEncoder` ve
-// `crypto.randomUUID` kullanır (Node ≥ 20, Cloudflare Workers, tarayıcı). Node'a özgü her şey
-// (ortam değişkenleri, inspector bağlantısı, AsyncLocalStorage etiketleri) dışarıdan enjekte edilir.
+// Tek mantık her çalışma zamanında çalışır (Node ≥ 20, Cloudflare Workers, tarayıcı): HTTP axios ile
+// yapılır (varsayılan adapter sırası `fetch` → `xhr` → `http`) ve event'ler `@sqaft/inspector-sdk`'nın
+// axios adapter'ıyla üretilir. Ortam değişkeni ve Node modülü kullanılmaz; bunlar dışarıdan enjekte edilir.
 
+const axios = require('axios');
+const instrumentAxios = require('@sqaft/inspector-sdk/axios');
 const { ChallengeError, ChallengeRequestError, ChallengeTimeoutError } = require('../errors');
 const { ServiceTimeoutError, PreconditionFailedError, HttpError, OperationFailedError } = require('../errors/rule-errors');
-const { resolveRules, newRequestId, stampBody, markReported } = require('./outcome');
+const { resolveRules, stampBody, markReported } = require('./outcome');
 
 // Sunucuya X-Service-Timeout verilmezse uygulanan varsayılan üst sınır. SDK ASLA süresiz
 // beklemez — Worker ölse ya da ağ sessizce düşse bile istemci en geç (serverTimeout + GRACE_MS)'te
@@ -26,7 +28,8 @@ const TRANSPORT_RULES = [
 	[ (b) => b && typeof b === 'object' && b.success === false, OperationFailedError ],
 ];
 
-const encoder = new TextEncoder();
+const EVENTS = [ 'request', 'response', 'body', 'retry', 'error', 'settled' ];
+const TIMEOUT_CODES = new Set([ 'ECONNABORTED', 'ETIMEDOUT' ]);
 
 // Label birleşiminin sonucunu string→string map'ine indirger (boş/null/undefined düşer).
 function normalizeLabels(source) {
@@ -38,55 +41,35 @@ function normalizeLabels(source) {
 	return out;
 }
 
-// callerSignal + kendi deadline'ımızı tek bir signal'de birleştirir (AbortSignal.any her
-// çalışma zamanında yok, elle birleştiriyoruz). "Hangisi tetikledi" ayrımını çağıran yapar.
-function combinedSignal(callerSignal, timeoutMs) {
-	const ac = new AbortController();
-	const onAbort = () => ac.abort();
-	const timer = setTimeout(() => ac.abort(new Error('deadline')), timeoutMs);
-	timer?.unref?.();
-
-	if (callerSignal) {
-		if (callerSignal.aborted) ac.abort();
-		else callerSignal.addEventListener('abort', onAbort, { once: true });
-	}
-
-	return {
-		signal: ac.signal,
-		cleanup() {
-			clearTimeout(timer);
-			callerSignal?.removeEventListener('abort', onAbort);
-		},
-	};
-}
-
-// Observer çağrılarını güvenli hale getirir: telemetri ana akışı ETKİLEMEZ (hata yutulur ama
-// stderr'e yazılır), fire-and-forget (promise dönerse `.catch()` iliştirilir).
-function emit(observer, name, payload) {
-	const method = observer?.[`on_${name}`];
-	if (typeof method !== 'function') return;
-	try {
-		const result = method.call(observer, payload);
-		if (result && typeof result.then === 'function') {
-			result.then(undefined, (err) => console.error(`[observer] on_${name} rejected:`, err));
-		}
-	} catch (err) {
-		console.error(`[observer] on_${name} threw:`, err);
-	}
-}
-
-const headersToObject = (headers) => (headers && typeof headers.entries === 'function' ? Object.fromEntries(headers.entries()) : {});
+const headerOf = (headers, name) => (typeof headers?.get === 'function' ? headers.get(name) : headers?.[name]);
+const headersToObject = (headers) => (typeof headers?.toJSON === 'function' ? headers.toJSON() : { ...headers });
 
 /**
  * @param {object} options
  * @param {() => (string|null|undefined)} options.getApiKey - her istekte okunur
- * @param {typeof fetch} [options.fetch] - verilmezse `globalThis.fetch` (her çağrıda çözülür)
+ * @param {any} [options.adapter] - axios adapter'ı ya da adapter adları; verilmezse `['fetch', 'xhr', 'http']`
  * @param {() => (object|undefined)} [options.getObserver] - `on_request`/`on_response`/`on_body`/`on_error`/`on_settled`
- * @param {() => Record<string, any>} [options.getLabels] - bağlamdaki (ör. `with_labels`) label'lar
- * @param {() => Record<string, any>} [options.getBaseLabels] - tüm isteklere eklenen taban label'lar
+ * @param {Record<string, any>} [options.labels] - tüm isteklere eklenen taban label'lar
  * @param {number} [options.defaultTimeoutMs]
  */
-function createSender({ getApiKey, fetch: fetchImpl, getObserver, getLabels, getBaseLabels, defaultTimeoutMs = DEFAULT_TIMEOUT_MS }) {
+function createSender({ getApiKey, adapter, getObserver, labels: baseLabels, defaultTimeoutMs = DEFAULT_TIMEOUT_MS }) {
+	// Observer her olayda güncel değeri çözer (ör. ortam değişkenine bağlı inspector sonradan kurulabilir).
+	const observer = Object.fromEntries(EVENTS.map((name) => [
+		`on_${name}`,
+		(payload) => getObserver?.()?.[`on_${name}`]?.(payload),
+	]));
+
+	const http = axios.create({
+		adapter: adapter ?? [ 'fetch', 'xhr', 'http' ],
+		// Ham gövdeyi biz ayrıştırırız; 2xx dışı yanıtlar da kurallara gider.
+		responseType: 'text',
+		transformResponse: [ (data) => data ],
+		validateStatus: () => true,
+	});
+	// Yanıtın sınıflandırılması (HTTP hataları dahil) kurallara aittir: 4xx/5xx burada `settled(ok)`
+	// kapanır, kural hata fırlatırsa `error` (phase: domain) olarak bildirilir.
+	instrumentAxios(http, observer, { labels: normalizeLabels(baseLabels), status_as_error: false });
+
 	/**
 	 * Servis isteğini yürütür; yanıt kurallarla sınıflandırılır, kuraldan fırlayan tipli hata
 	 * olduğu gibi yukarı gider. Yalnızca ağ / abort / deadline hataları burada normalize edilir.
@@ -116,55 +99,43 @@ function createSender({ getApiKey, fetch: fetchImpl, getObserver, getLabels, get
 		const apiKey = getApiKey();
 		if (apiKey) reqHeaders['X-API-Key'] = apiKey;
 
-		const rawBody = body ? JSON.stringify(body) : undefined;
-		const observer = getObserver?.();
-		const requestId = newRequestId();
-		const eventLabels = normalizeLabels({ ...getBaseLabels?.(), ...getLabels?.(), service, ...labels });
-		const base = { request_id: requestId, labels: eventLabels };
-
-		// İstemci-tarafı kesin deadline: sunucunun beklemesi + ağ/kapanma payı.
-		const { signal, cleanup } = combinedSignal(callerSignal, serverTimeoutMs + GRACE_MS);
 		const startedAt = Date.now();
-		let settled = false;
-		const settle = (outcome, error) => {
-			if (settled) return;
-			settled = true;
-			emit(observer, 'settled', { ...base, method, url, attempts: 1, outcome, duration_ms: Date.now() - startedAt, ...(error ? { error } : {}) });
-		};
+		let requestId;
 
 		try {
-			emit(observer, 'request', { ...base, attempt: 1, method, url, headers: reqHeaders, body: rawBody, proxy_url: undefined });
-
-			const doFetch = fetchImpl ?? ((...args) => globalThis.fetch(...args));
 			let response;
 			try {
-				response = await doFetch(url, { method, headers: reqHeaders, body: rawBody, signal });
+				// İstemci-tarafı kesin deadline: sunucunun beklemesi + ağ/kapanma payı.
+				response = await http.request({
+					url,
+					method,
+					headers: reqHeaders,
+					data: body || undefined,
+					timeout: serverTimeoutMs + GRACE_MS,
+					signal: callerSignal,
+					inspector_labels: normalizeLabels({ service, ...labels }),
+				});
 			} catch (err) {
-				emit(observer, 'error', { ...base, attempt: 1, phase: 'network', error: err });
+				requestId = err?.config?.inspector_request_id;
 				throw err;
 			}
+
+			const config = response.config;
+			requestId = config.inspector_request_id;
+			const eventBase = { request_id: requestId, labels: config.inspector_labels, attempt: 1 };
 
 			const responseHeaders = headersToObject(response.headers);
-			emit(observer, 'response', { ...base, attempt: 1, status: response.status, headers: responseHeaders, duration_ms: Date.now() - startedAt });
+			const wantsJson = String(headerOf(response.headers, 'content-type') ?? '').includes('application/json');
+			const raw = typeof response.data === 'string' ? response.data : (response.data == null ? '' : String(response.data));
 
-			const contentType = String(response.headers?.get?.('content-type') ?? '');
-			const wantsJson = contentType.includes('application/json');
-			const readStartedAt = Date.now();
-			let raw;
 			let parsed;
-			let bodyRead = false;
 			try {
-				raw = await response.text();
-				bodyRead = true;
 				parsed = wantsJson ? JSON.parse(raw) : raw;
 			} catch (err) {
-				// Gövde okunduysa (asıl patlayan JSON.parse) bozuk metni yine de yayınla.
-				if (bodyRead) emit(observer, 'body', { ...base, attempt: 1, raw_body: raw, bytes: encoder.encode(raw).length, parse_ok: false, read_ms: Date.now() - readStartedAt });
 				err.name = 'ResponseParseError';
-				emit(observer, 'error', { ...base, attempt: 1, phase: 'parse', error: err });
+				observer.on_error({ ...eventBase, phase: 'parse', error: err });
 				throw err;
 			}
-			emit(observer, 'body', { ...base, attempt: 1, raw_body: raw, bytes: encoder.encode(raw).length, parse_ok: true, read_ms: Date.now() - readStartedAt });
 
 			stampBody(parsed, requestId);
 
@@ -176,32 +147,28 @@ function createSender({ getApiKey, fetch: fetchImpl, getObserver, getLabels, get
 				// Kuraldan fırlayan domain hatası aynı isteğe `phase: 'domain'` olarak bağlanır; tüketicinin
 				// ayrıca raporlaması çift kayıt üretmesin diye işaretlenir.
 				markReported(err);
-				emit(observer, 'error', { ...base, attempt: 1, phase: 'domain', error: err });
+				observer.on_error({ ...eventBase, phase: 'domain', error: err });
 				throw err;
 			}
 
-			settle('ok');
 			return parsed;
 		} catch (err) {
 			// Kaçan her hataya korelasyon id'si iliştirilir (zaten varsa dokunulmaz).
-			if (err && typeof err === 'object' && err.request_id === undefined) {
+			if (err && typeof err === 'object' && err.request_id === undefined && requestId) {
 				try { err.request_id = requestId; } catch { /* donmuş hata */ }
 			}
-			settle('error', err);
 
 			// Kuraldan fırlamış tipli hata — olduğu gibi geçir.
 			if (err instanceof ChallengeError) throw err;
 
 			// Ağ / abort / deadline: "bizim deadline'ımız mı, çağıran mı iptal etti" ayrımı burada.
-			if (callerSignal?.aborted) {
+			if (callerSignal?.aborted || axios.isCancel(err)) {
 				throw new ChallengeRequestError('The request was cancelled by the caller', { service, data: err, requestId });
 			}
-			if (signal.aborted) {
+			if (TIMEOUT_CODES.has(err?.code)) {
 				throw new ChallengeTimeoutError('The request timed out (client deadline)', { service, waitedMs: Date.now() - startedAt, requestId });
 			}
 			throw new ChallengeRequestError(`The network request failed: ${err.message}`, { service, data: err, requestId });
-		} finally {
-			cleanup();
 		}
 	};
 }

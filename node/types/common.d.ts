@@ -1,5 +1,4 @@
-// @clearance-rest/sdk tip tanımları: Node (`.`), Cloudflare Workers / tarayıcı (`.` + workerd/worker/
-// browser koşulu) ve `./fetch` girişlerinin ortak kısmı.
+// @clearance-rest/sdk tip tanımları (Node, Cloudflare Workers ve tarayıcı için tek giriş).
 
 // ── Hatalar ────────────────────────────────────────────────────────────────
 
@@ -295,17 +294,17 @@ export interface RequestObserver {
 }
 
 export interface ClientOptions {
-	/** `X-API-Key`; Node girişinde verilmezse `CLEARANCE_REST_API_KEY`. */
+	/** `X-API-Key`; verilmezse (ortam değişkeni olan çalışma zamanlarında) `CLEARANCE_REST_API_KEY`. */
 	apiKey?: string;
-	/** Varsayılan `https://api.clearance.rest`; Node girişinde verilmezse `CLEARANCE_REST_URL`. */
+	/** Varsayılan `https://api.clearance.rest`; verilmezse (ortam değişkeni olan çalışma zamanlarında) `CLEARANCE_REST_URL`. */
 	baseUrl?: string;
 	/** Servis başına kök URL'i ezer (ör. yerel `wrangler dev`). */
 	urls?: { captchas?: string; emails?: string; numbers?: string; webhooks?: string };
 	/** `X-Service-Timeout` varsayılanı (ms, varsayılan 120000). */
 	timeout?: number;
-	/** Verilmezse `globalThis.fetch`. */
-	fetch?: typeof fetch;
-	/** İstek yaşam döngüsü event'lerini alır (ör. kendi izleme/log gönderiminiz). */
+	/** axios adapter'ı ya da adapter adları (varsayılan `['fetch', 'xhr', 'http']`); transport enjeksiyonu. */
+	adapter?: unknown;
+	/** İstek yaşam döngüsü event'lerini alır (ör. `@sqaft/inspector-sdk`'nın `create_inspector(...)` örneği ya da kendi izleme/log gönderiminiz). */
 	observer?: RequestObserver;
 	/** Tüm isteklerin event'lerine eklenen label'lar. */
 	labels?: Record<string, any>;

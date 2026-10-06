@@ -1,12 +1,13 @@
 {
     "name": "clearance-rest/sdk",
-    "description": "SDK for clearance.rest services (Captchas, Emails, Numbers)",
+    "description": "SDK for clearance.rest services (Captchas, Emails, Numbers, Webhooks)",
     "type": "library",
     "version": "4.0.0",
     "license": "MIT",
     "require": {
         "php": "^8.2",
-        "guzzlehttp/guzzle": "^7.8"
+        "guzzlehttp/guzzle": "^7.8",
+        "sqaft/inspector-sdk": "dev-main"
     },
     "require-dev": {
         "phpunit/phpunit": "^11.0"
@@ -25,5 +26,11 @@
         "test": "phpunit"
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/sqaft/sqaft-inspector-sdk.git"
+        }
+    ]
 }

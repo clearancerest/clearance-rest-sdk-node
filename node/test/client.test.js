@@ -3,21 +3,21 @@ const assert = require('node:assert/strict');
 const { createHmac } = require('node:crypto');
 const { createClient, ChallengeRequestError, ChallengePreconditionError, ChallengeError } = require('../src/index.js');
 
-// `fetch` enjekte edilen istemci: ağa çıkmadan istekleri kaydeder.
+// Özel axios adapter'ı enjekte edilen istemci: ağa çıkmadan istekleri kaydeder.
 function recorder(respond) {
 	const calls = [];
-	const fetch = async (url, init) => {
-		const call = { url, method: init.method, headers: init.headers, body: init.body ? JSON.parse(init.body) : undefined };
+	const adapter = async (config) => {
+		const call = { url: config.url, method: String(config.method).toUpperCase(), headers: config.headers.toJSON(), body: config.data ? JSON.parse(config.data) : undefined };
 		calls.push(call);
 		const { status = 200, body = { success: true } } = respond(call) ?? {};
-		return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+		return { data: JSON.stringify(body), status, statusText: '', headers: { 'content-type': 'application/json' }, config, request: {} };
 	};
-	return { calls, fetch };
+	return { calls, adapter };
 }
 
 test('createClient: apiKey, default timeout and baseUrl; service URLs can be overridden', async () => {
-	const { calls, fetch } = recorder(() => ({ body: { success: true, items: [], next_cursor: null } }));
-	const client = createClient({ apiKey: 'cr_live_x', baseUrl: 'https://example.test/', timeout: 5000, fetch, urls: { emails: 'http://localhost:8787/emails' } });
+	const { calls, adapter } = recorder(() => ({ body: { success: true, items: [], next_cursor: null } }));
+	const client = createClient({ apiKey: 'cr_live_x', baseUrl: 'https://example.test/', timeout: 5000, adapter, urls: { emails: 'http://localhost:8787/emails' } });
 
 	await client.numbers.search();
 	await client.emails.searchAccounts();
@@ -32,8 +32,8 @@ test('createClient: a per-call timeout overrides the default; no header is added
 	const saved = process.env.CLEARANCE_REST_API_KEY;
 	delete process.env.CLEARANCE_REST_API_KEY;
 	try {
-		const { calls, fetch } = recorder(() => ({}));
-		const client = createClient({ fetch, timeout: 5000 });
+		const { calls, adapter } = recorder(() => ({}));
+		const client = createClient({ adapter, timeout: 5000 });
 		await client.numbers.search({ timeout: 1234 });
 		assert.equal(calls[0].headers['X-Service-Timeout'], '1234');
 		assert.equal('X-API-Key' in calls[0].headers, false);
@@ -43,8 +43,8 @@ test('createClient: a per-call timeout overrides the default; no header is added
 });
 
 test('numbers.search: filters are converted to a query (array → comma-separated, metadata.<key>)', async () => {
-	const { calls, fetch } = recorder(() => ({ body: { success: true, items: [] } }));
-	const client = createClient({ apiKey: 'k', fetch });
+	const { calls, adapter } = recorder(() => ({ body: { success: true, items: [] } }));
+	const client = createClient({ apiKey: 'k', adapter });
 
 	await client.numbers.search({
 		status: [ 'ACTIVE', 'OFFLINE' ],
@@ -74,8 +74,8 @@ test('numbers.search: filters are converted to a query (array → comma-separate
 
 test('numbers.iterate: manages the cursor itself and yields all items in order', async () => {
 	const pages = { undefined: { items: [ { id: 'a' }, { id: 'b' } ], next_cursor: 'c1' }, c1: { items: [ { id: 'c' } ], next_cursor: null } };
-	const { calls, fetch } = recorder((call) => ({ body: { success: true, ...pages[new URL(call.url).searchParams.get('cursor') ?? 'undefined'] } }));
-	const client = createClient({ apiKey: 'k', fetch });
+	const { calls, adapter } = recorder((call) => ({ body: { success: true, ...pages[new URL(call.url).searchParams.get('cursor') ?? 'undefined'] } }));
+	const client = createClient({ apiKey: 'k', adapter });
 
 	const seen = [];
 	for await (const item of client.numbers.iterate({ status: 'ACTIVE', limit: 2 })) seen.push(item.id);
@@ -86,8 +86,8 @@ test('numbers.iterate: manages the cursor itself and yields all items in order',
 });
 
 test('numbers.get / updateMetadata: path, body and If-Match header', async () => {
-	const { calls, fetch } = recorder(() => ({ body: { success: true, item: { id: 'n1', version: 4 } } }));
-	const client = createClient({ apiKey: 'k', fetch });
+	const { calls, adapter } = recorder(() => ({ body: { success: true, item: { id: 'n1', version: 4 } } }));
+	const client = createClient({ apiKey: 'k', adapter });
 
 	await client.numbers.get({ id: 'n/1' });
 	assert.equal(calls[0].url, 'https://api.clearance.rest/numbers/items/n%2F1');
@@ -97,7 +97,7 @@ test('numbers.get / updateMetadata: path, body and If-Match header', async () =>
 	assert.equal(calls[1].method, 'PATCH');
 	assert.deepEqual(calls[1].body, { metadata: { owner_id: 'org_2', old: null } });
 	assert.equal(calls[1].headers['If-Match'], '"3"');
-	assert.equal(calls[1].headers['content-type'], 'application/json');
+	assert.equal(calls[1].headers['Content-Type'] ?? calls[1].headers['content-type'], 'application/json');
 
 	await client.numbers.updateMetadata({ id: 'n1', metadata: { a: 1 } });
 	assert.equal('If-Match' in calls[2].headers, false);
@@ -107,8 +107,8 @@ test('numbers.get / updateMetadata: path, body and If-Match header', async () =>
 });
 
 test('numbers: a missing id and metadata throw ChallengeRequestError without going to the network', async () => {
-	const { calls, fetch } = recorder(() => ({}));
-	const client = createClient({ apiKey: 'k', fetch });
+	const { calls, adapter } = recorder(() => ({}));
+	const client = createClient({ apiKey: 'k', adapter });
 	await assert.rejects(client.numbers.get({}), ChallengeRequestError);
 	await assert.rejects(client.numbers.updateMetadata({ id: 'n1' }), ChallengeRequestError);
 	await assert.rejects(client.numbers.updateMetadata({ metadata: {} }), ChallengeRequestError);
@@ -116,8 +116,8 @@ test('numbers: a missing id and metadata throw ChallengeRequestError without goi
 });
 
 test('HTTP 412: ChallengePreconditionError (a ChallengeRequestError subclass), carries currentVersion', async () => {
-	const { fetch } = recorder(() => ({ status: 412, body: { success: false, error: 'version mismatch', current_version: 9 } }));
-	const client = createClient({ apiKey: 'k', fetch });
+	const { adapter } = recorder(() => ({ status: 412, body: { success: false, error: 'version mismatch', current_version: 9 } }));
+	const client = createClient({ apiKey: 'k', adapter });
 
 	await assert.rejects(client.numbers.updateMetadata({ id: 'n1', metadata: { a: 1 }, ifMatch: 1 }), (err) => {
 		assert.ok(err instanceof ChallengePreconditionError);
@@ -131,14 +131,14 @@ test('HTTP 412: ChallengePreconditionError (a ChallengeRequestError subclass), c
 });
 
 test('emails.searchAccounts / getAccount / updateAccountMetadata / iterateAccounts', async () => {
-	const { calls, fetch } = recorder((call) => {
+	const { calls, adapter } = recorder((call) => {
 		if (call.method === 'GET' && new URL(call.url).pathname === '/emails/accounts') {
 			const cursor = new URL(call.url).searchParams.get('cursor');
 			return { body: { success: true, accounts: cursor ? [ { email: 'b@x.com' } ] : [ { email: 'a@x.com' } ], next_cursor: cursor ? null : 'c1' } };
 		}
 		return { body: { success: true, account: { email: 'a@x.com', version: 1 } } };
 	});
-	const client = createClient({ apiKey: 'k', fetch });
+	const client = createClient({ apiKey: 'k', adapter });
 
 	await client.emails.searchAccounts({ status: 'REAUTH_REQUIRED', emailProvider: [ 'gmail', 'outlook' ], email: 'a@x.com', metadata: { owner_id: 'org_1' }, limit: 5 });
 	const q = new URL(calls[0].url).searchParams;
@@ -162,15 +162,15 @@ test('emails.searchAccounts / getAccount / updateAccountMetadata / iterateAccoun
 });
 
 test('the existing emails.accounts keeps working unchanged as a per-provider list', async () => {
-	const { calls, fetch } = recorder(() => ({ body: { success: true, accounts: [] } }));
-	const client = createClient({ apiKey: 'k', fetch });
+	const { calls, adapter } = recorder(() => ({ body: { success: true, accounts: [] } }));
+	const client = createClient({ apiKey: 'k', adapter });
 	await client.emails.accounts({ emailProvider: 'gmail' });
 	assert.equal(calls[0].url, 'https://api.clearance.rest/emails/gmail/accounts');
 });
 
 test('webhooks: endpoint management is called with the right method, path and body', async () => {
-	const { calls, fetch } = recorder(() => ({ body: { success: true } }));
-	const client = createClient({ apiKey: 'k', fetch });
+	const { calls, adapter } = recorder(() => ({ body: { success: true } }));
+	const client = createClient({ apiKey: 'k', adapter });
 
 	await client.webhooks.eventTypes();
 	await client.webhooks.createEndpoint({ url: 'https://hooks.example.com/in', eventTypes: [ 'number.*' ], description: 'd', enabled: false, secret: 'whsec_custom_secret_value' });
@@ -204,11 +204,11 @@ test('webhooks: endpoint management is called with the right method, path and bo
 });
 
 test('webhooks.iterateDeliveries walks across pages', async () => {
-	const { fetch } = recorder((call) => {
+	const { adapter } = recorder((call) => {
 		const cursor = new URL(call.url).searchParams.get('cursor');
 		return { body: { success: true, deliveries: cursor ? [ { id: 'd2' } ] : [ { id: 'd1' } ], next_cursor: cursor ? null : 'c1' } };
 	});
-	const client = createClient({ apiKey: 'k', fetch });
+	const client = createClient({ apiKey: 'k', adapter });
 	const ids = [];
 	for await (const d of client.webhooks.iterateDeliveries({ id: 'e1' })) ids.push(d.id);
 	assert.deepEqual(ids, [ 'd1', 'd2' ]);

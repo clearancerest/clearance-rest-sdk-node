@@ -7,52 +7,50 @@ const { execFileSync } = require('node:child_process');
 const root = path.join(__dirname, '..', '..');
 const src = path.join(root, 'node', 'src');
 
-// Tüketicilerin bugün kullandığı kök export'lar: `require('@clearance-rest/sdk')`.
-const LEGACY_ROOT_EXPORTS = [
-	'captchas', 'emails', 'numbers', 'flush', 'resolveOutcome', 'stampRequestId', 'with_labels',
+// Tüketicilerin kullandığı kök export'lar: `require('@clearance-rest/sdk')`.
+const ROOT_EXPORTS = [
+	'captchas', 'emails', 'numbers', 'webhooks', 'createClient', 'flush', 'resolveOutcome', 'stampRequestId', 'with_labels',
+	'verifyWebhookSignature', 'constructWebhookEvent',
 	'ChallengeError', 'ChallengeTimeoutError', 'ChallengeProviderError', 'ChallengeNoResultError', 'ChallengeRequestError',
 ];
 
-test('Node entry: all existing root exports are present and service methods are preserved', () => {
+test('Node entry: all root exports are present and service methods are preserved', () => {
 	const sdk = require('../src/index.js');
-	for (const name of LEGACY_ROOT_EXPORTS) assert.ok(name in sdk, `${name} yok`);
+	for (const name of ROOT_EXPORTS) assert.ok(name in sdk, `${name} yok`);
 	assert.deepEqual(Object.keys(sdk.numbers).filter((k) => [
 		'wait', 'rent', 'rentCheapest', 'release', 'list', 'countries', 'services', 'prices', 'availables', 'operators', 'resend', 'claimToken', 'claimSocketUrl', 'downloadApkUrl',
 	].includes(k)).length, 14);
 	assert.deepEqual(Object.keys(sdk.emails).filter((k) => [ 'wait', 'oauthStart', 'oauthResult', 'accounts', 'disconnect' ].includes(k)).length, 5);
 	assert.deepEqual(Object.keys(sdk.captchas).sort(), [ 'resolve', 'solutionValue' ]);
-	assert.equal(typeof sdk.createClient, 'function');
 });
 
 // Paket kendi adıyla `require` edilebilir (package.json "exports" self-reference); koşullar --conditions ile verilir.
 function keysUnder(conditions, specifier = '@clearance-rest/sdk') {
-	const args = [ ...conditions.flatMap((c) => [ '--conditions', c ]), '-p', `JSON.stringify(Object.keys(require('${specifier}')))` ];
+	const args = [ ...conditions.flatMap((c) => [ '--conditions', c ]), '-p', `JSON.stringify(Object.keys(require('${specifier}')).sort())` ];
 	return JSON.parse(execFileSync(process.execPath, args, { cwd: root, encoding: 'utf8' }));
 }
 
-test('exports conditions: workerd / worker / browser go to the fetch entry, the default goes to the Node entry', () => {
-	for (const condition of [ 'workerd', 'worker', 'browser' ]) {
-		const keys = keysUnder([ condition ]);
-		assert.ok(keys.includes('createClient'), `${condition}: createClient yok`);
-		assert.ok(!keys.includes('numbers'), `${condition}: the Node singleton leaked`);
-		assert.ok(!keys.includes('flush'), `${condition}: flush leaked`);
-	}
+// Tek mantık: her çalışma zamanı koşulu aynı girişe (aynı export'lara) gider.
+test('exports conditions: workerd / worker / browser / default all load the same entry', () => {
 	const node = keysUnder([]);
-	assert.ok(node.includes('numbers') && node.includes('flush') && node.includes('createClient'));
-	assert.deepEqual(keysUnder([], '@clearance-rest/sdk/fetch').includes('numbers'), false);
-	assert.ok(keysUnder([], '@clearance-rest/sdk/fetch').includes('createClient'));
+	assert.ok(node.includes('createClient') && node.includes('numbers') && node.includes('with_labels'));
+	for (const condition of [ 'workerd', 'worker', 'browser' ]) {
+		assert.deepEqual(keysUnder([ condition ]), node, condition);
+	}
 });
 
 test('exports exposes only the documented paths', () => {
 	assert.throws(() => keysUnder([], '@clearance-rest/sdk/node/src/index.js'), /ERR_PACKAGE_PATH_NOT_EXPORTED|not exported/);
+	assert.throws(() => keysUnder([], '@clearance-rest/sdk/fetch'), /ERR_PACKAGE_PATH_NOT_EXPORTED|not exported/);
 });
 
-// Workers/tarayıcıda yüklenecek dosyalar Node'a özgü hiçbir şeye bağımlı olmamalı: ortam değişkeni,
-// `node:*` / çıplak Node çekirdek modülleri, `Buffer`, `process`, ve reverse-client (impit).
+// Workers/tarayıcıda yüklenecek dosyalar Node'a özgü hiçbir şeye bağımlı olmamalı: `node:*` / çıplak Node
+// çekirdek modülleri, `Buffer` ve `process`. `index.js` ve `inspector.js` ortam değişkenini yalnızca
+// `typeof process` korumasıyla okur.
 test('runtime-independent files do not use Node-specific APIs', () => {
-	const files = [ 'fetch.js', 'outcome.js', ...walk('core'), ...walk('services'), ...walk('errors') ];
+	const files = [ 'outcome.js', ...walk('core'), ...walk('services'), ...walk('errors') ];
 	const forbidden = [
-		[ /\bprocess\./, 'process' ],
+		[ /\bprocess\b/, 'process' ],
 		[ /\bBuffer\b/, 'Buffer' ],
 		[ /require\(\s*['"]node:/, 'node: import' ],
 		[ /require\(\s*['"](fs|os|path|crypto|async_hooks|http|https|net|tls|child_process|stream|util)['"]/, 'Node core module' ],

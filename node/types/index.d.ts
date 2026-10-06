@@ -1,4 +1,4 @@
-// Node girişi: ortam değişkenleriyle yapılandırılan servis singleton'ları + `createClient`.
+// Tek giriş: `createClient` ve ortam değişkenleriyle yapılandırılan servis singleton'ları.
 export * from './common';
 import type { CaptchasService, EmailsService, NumbersService, WebhooksService } from './common';
 

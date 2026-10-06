@@ -25,13 +25,14 @@ final class Webhooks
 	 * @param array<string, string|int|null> $params
 	 * @return array<string, mixed>
 	 */
-	private function call(string $method, string $path, array|\stdClass|null $body = null, array $params = [], ?int $timeout = null): array
+	private function call(string $op, string $method, string $path, array|\stdClass|null $body = null, array $params = [], ?int $timeout = null): array
 	{
 		return $this->transport->send(Transport::buildUrl($this->baseUrl, $path, $params), [
 			'method' => $method,
 			'body' => $body,
 			'timeout' => $timeout,
 			'service' => 'webhooks',
+			'labels' => [ 'op' => "webhooks.{$op}" ],
 		]);
 	}
 
@@ -51,7 +52,7 @@ final class Webhooks
 	 */
 	public function eventTypes(?int $timeout = null): array
 	{
-		return $this->call('GET', '/event-types', timeout: $timeout);
+		return $this->call('event_types', 'GET', '/event-types', timeout: $timeout);
 	}
 
 	/**
@@ -73,19 +74,19 @@ final class Webhooks
 			'secret' => $secret,
 		], static fn ($v) => $v !== null);
 
-		return $this->call('POST', '/endpoints', $body, timeout: $timeout);
+		return $this->call('create_endpoint', 'POST', '/endpoints', $body, timeout: $timeout);
 	}
 
 	/** @return array<string, mixed> */
 	public function listEndpoints(?int $timeout = null): array
 	{
-		return $this->call('GET', '/endpoints', timeout: $timeout);
+		return $this->call('list_endpoints', 'GET', '/endpoints', timeout: $timeout);
 	}
 
 	/** @return array<string, mixed> */
 	public function getEndpoint(string $id, ?int $timeout = null): array
 	{
-		return $this->call('GET', "/endpoints/{$this->requireId($id)}", timeout: $timeout);
+		return $this->call('get_endpoint', 'GET', "/endpoints/{$this->requireId($id)}", timeout: $timeout);
 	}
 
 	/**
@@ -104,13 +105,13 @@ final class Webhooks
 			'enabled' => $enabled,
 		], static fn ($v) => $v !== null);
 
-		return $this->call('PATCH', "/endpoints/{$this->requireId($id)}", $body === [] ? new \stdClass() : $body, timeout: $timeout);
+		return $this->call('update_endpoint', 'PATCH', "/endpoints/{$this->requireId($id)}", $body === [] ? new \stdClass() : $body, timeout: $timeout);
 	}
 
 	/** @return array<string, mixed> */
 	public function deleteEndpoint(string $id, ?int $timeout = null): array
 	{
-		return $this->call('DELETE', "/endpoints/{$this->requireId($id)}", timeout: $timeout);
+		return $this->call('delete_endpoint', 'DELETE', "/endpoints/{$this->requireId($id)}", timeout: $timeout);
 	}
 
 	/**
@@ -120,7 +121,7 @@ final class Webhooks
 	 */
 	public function rotateSecret(string $id, ?int $timeout = null): array
 	{
-		return $this->call('POST', "/endpoints/{$this->requireId($id)}/rotate-secret", timeout: $timeout);
+		return $this->call('rotate_secret', 'POST', "/endpoints/{$this->requireId($id)}/rotate-secret", timeout: $timeout);
 	}
 
 	/**
@@ -130,7 +131,7 @@ final class Webhooks
 	 */
 	public function testEndpoint(string $id, ?int $timeout = null): array
 	{
-		return $this->call('POST', "/endpoints/{$this->requireId($id)}/test", timeout: $timeout);
+		return $this->call('test_endpoint', 'POST', "/endpoints/{$this->requireId($id)}/test", timeout: $timeout);
 	}
 
 	/**
@@ -141,7 +142,7 @@ final class Webhooks
 	 */
 	public function listDeliveries(string $id, ?string $status = null, ?int $limit = null, ?string $cursor = null, ?int $timeout = null): array
 	{
-		return $this->call('GET', "/endpoints/{$this->requireId($id)}/deliveries", params: [ 'status' => $status, 'limit' => $limit, 'cursor' => $cursor ], timeout: $timeout);
+		return $this->call('list_deliveries', 'GET', "/endpoints/{$this->requireId($id)}/deliveries", params: [ 'status' => $status, 'limit' => $limit, 'cursor' => $cursor ], timeout: $timeout);
 	}
 
 	/**
@@ -161,7 +162,7 @@ final class Webhooks
 	 */
 	public function getDelivery(string $id, ?int $timeout = null): array
 	{
-		return $this->call('GET', "/deliveries/{$this->requireId($id)}", timeout: $timeout);
+		return $this->call('get_delivery', 'GET', "/deliveries/{$this->requireId($id)}", timeout: $timeout);
 	}
 
 	/**
@@ -171,7 +172,7 @@ final class Webhooks
 	 */
 	public function retryDelivery(string $id, ?int $timeout = null): array
 	{
-		return $this->call('POST', "/deliveries/{$this->requireId($id)}/retry", timeout: $timeout);
+		return $this->call('retry_delivery', 'POST', "/deliveries/{$this->requireId($id)}/retry", timeout: $timeout);
 	}
 
 	/**

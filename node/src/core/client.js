@@ -27,19 +27,17 @@ function resolveUrls({ baseUrl, urls = {} }) {
  * @param {string} [options.baseUrl='https://api.clearance.rest']
  * @param {{ captchas?: string, emails?: string, numbers?: string, webhooks?: string }} [options.urls]
  * @param {number} [options.timeout] - `X-Service-Timeout` varsayılanı (ms)
- * @param {typeof fetch} [options.fetch]
+ * @param {any} [options.adapter] - axios adapter'ı ya da adapter adları (varsayılan `['fetch', 'xhr', 'http']`)
  * @param {() => (object|undefined)} [options.getObserver]
- * @param {() => Record<string, any>} [options.getLabels]
- * @param {() => Record<string, any>} [options.getBaseLabels]
+ * @param {Record<string, any>} [options.labels] - tüm isteklere eklenen taban label'lar
  */
 function createClientCore(options = {}) {
 	const config = resolveUrls(options);
 	const sendRequest = createSender({
 		getApiKey: options.getApiKey ?? (() => options.apiKey ?? null),
-		fetch: options.fetch,
+		adapter: options.adapter,
 		getObserver: options.getObserver,
-		getLabels: options.getLabels,
-		getBaseLabels: options.getBaseLabels,
+		labels: options.labels,
 		defaultTimeoutMs: options.timeout,
 	});
 	const context = { config, sendRequest };

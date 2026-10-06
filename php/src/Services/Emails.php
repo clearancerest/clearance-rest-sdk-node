@@ -71,6 +71,7 @@ final class Emails
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'emails',
+			'labels' => [ 'op' => 'emails.wait' ],
 			'rules' => $needCode
 				? [
 					[ static fn ($d) => $d === null || ($d['code'] ?? null) === null || $d['code'] === '', WaitNoCodeException::class ],
@@ -104,6 +105,7 @@ final class Emails
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'emails',
+			'labels' => [ 'op' => 'emails.oauth_start', 'email_provider' => $emailProvider ],
 			'meta' => [ 'email_provider' => $emailProvider ],
 		]);
 	}
@@ -127,6 +129,7 @@ final class Emails
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'emails',
+			'labels' => [ 'op' => 'emails.oauth_result', 'email_provider' => $emailProvider ],
 			'meta' => [ 'email_provider' => $emailProvider ],
 		]);
 	}
@@ -148,6 +151,7 @@ final class Emails
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'emails',
+			'labels' => [ 'op' => 'emails.accounts', 'email_provider' => $emailProvider ],
 			'meta' => [ 'email_provider' => $emailProvider ],
 		]);
 	}
@@ -173,6 +177,7 @@ final class Emails
 			'body' => [ 'email' => $email ],
 			'timeout' => $timeout,
 			'service' => 'emails',
+			'labels' => [ 'op' => 'emails.disconnect', 'email_provider' => $emailProvider ],
 			'meta' => [ 'email_provider' => $emailProvider ],
 		]);
 	}
@@ -195,6 +200,7 @@ final class Emails
 			'body' => [ 'email' => $email ],
 			'timeout' => $timeout,
 			'service' => 'emails',
+			'labels' => [ 'op' => 'emails.add_cloudflare_address', 'email_provider' => 'cloudflare' ],
 			'meta' => [ 'email_provider' => 'cloudflare' ],
 		]);
 	}
@@ -236,6 +242,7 @@ final class Emails
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'emails',
+			'labels' => [ 'op' => 'emails.search_accounts' ],
 		]);
 	}
 
@@ -281,6 +288,7 @@ final class Emails
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'emails',
+			'labels' => [ 'op' => 'emails.get_account' ],
 		]);
 	}
 
@@ -306,6 +314,7 @@ final class Emails
 			'headers' => Query::ifMatch($ifMatch),
 			'timeout' => $timeout,
 			'service' => 'emails',
+			'labels' => [ 'op' => 'emails.update_account_metadata' ],
 		]);
 	}
 }

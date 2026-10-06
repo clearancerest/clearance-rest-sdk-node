@@ -78,23 +78,22 @@ npm install @clearance-rest/sdk
   süresiz asılı kalmaz — `ChallengeTimeoutError` fırlatılır, otomatik retry yapılmaz.
 - **İptal**: her metod opsiyonel bir `signal` (AbortSignal) alır.
 - **Gözlemlenebilirlik**: `INSPECTOR_URL` set edilirse SDK her isteğin yaşam döngüsünü
-  `@sqaft/reverse-inspector`'a `service: clearance-rest-sdk` + `op` facet'iyle bildirir
-  (istek/yanıt gövdeleri maskesiz, kırpılmadan iletilir). Başarısız sonuçlar tek
-  `settled(error)` + `phase: 'domain'` event'i olarak görünür. Çağıran ek facet
+  `@sqaft/inspector-api`'ye `@sqaft/inspector-sdk` ile `service: clearance-rest-sdk` + `op` facet'iyle
+  bildirir (istek/yanıt gövdeleri maskesiz, kırpılmadan iletilir). Servis kuralından fırlayan
+  başarısız sonuçlar `phase: 'domain'` bir `error` event'i olarak görünür. Çağıran ek facet
   label'ı ekleyebilir (`options.labels` veya `with_labels(...)` — bkz. "Labels").
-- **Cloudflare Workers ve tarayıcı**: aynı paket `fetch` tabanlıdır ve `workerd` / `worker` /
-  `browser` koşullarında ortam değişkeni ve Node modülü kullanmayan girişe yönlenir (bkz.
-  "Cloudflare Workers ve tarayıcı").
-- **Çağrı başına istemci**: `createClient({ apiKey, baseUrl, urls, timeout, fetch, observer,
-  labels })` ortam değişkenine bağlı olmayan, istediğiniz `fetch` ile çalışan örnek üretir.
+- **Tek mantık, her çalışma zamanı**: HTTP axios ile yapılır (adapter sırası `fetch` → `xhr` →
+  `http`); aynı kod Node, Cloudflare Workers ve tarayıcıda çalışır. Tek giriş vardır, ayrı bir
+  `fetch` girişi yoktur (bkz. "Cloudflare Workers ve tarayıcı").
+- **Çağrı başına istemci**: `createClient({ apiKey, baseUrl, urls, timeout, adapter, observer,
+  labels })` ortam değişkenine bağlı olmayan örnek üretir.
 
-Tüm HTTP trafiği Node'un (ve Workers'ın) `fetch`'inden geçer (`src/core/sender.js`):
-`X-Service-Timeout` + `X-API-Key`, zorunlu istemci deadline'ı, gövde ayrıştırma, deklaratif
-yanıt sınıflandırması (`rules`) ve yaşam döngüsü event'leri orada. TLS doğrulaması açıktır.
-`INSPECTOR_URL` set edilmişse event'ler `@sqaft/reverse-client`'ın `./monitoring` alt-path'indeki
-observer ile (impit'e dokunmadan) inspector'a gönderilir; `with_labels` bağlamı `./labels`
-alt-path'inden gelir. Bu paketler kurulu değilse monitoring yoktur ve `with_labels` yerel bir
-bağlam kullanır. `INSPECTOR_URL` set edilmemişse monitoring hiç kurulmaz, davranış aynıdır.
+Tüm HTTP trafiği axios'tan geçer (`src/core/sender.js`): `X-Service-Timeout` + `X-API-Key`,
+zorunlu istemci deadline'ı, gövde ayrıştırma, deklaratif yanıt sınıflandırması (`rules`) ve
+yaşam döngüsü event'leri orada. TLS doğrulaması açıktır. Event'ler `@sqaft/inspector-sdk`'nın
+axios adapter'ıyla üretilir; `INSPECTOR_URL` set edilmişse singleton'ların event'leri inspector'a
+gönderilir, `with_labels` bağlamı da bu pakettendir. `INSPECTOR_URL` set edilmemişse inspector hiç
+kurulmaz, davranış aynıdır.
 
 ### Kullanım
 
@@ -345,11 +344,10 @@ kullandığı için Node ≥ 20, Workers ve tarayıcıda çalışır.
 
 #### Cloudflare Workers ve tarayıcı
 
-`@clearance-rest/sdk`'nın `package.json` `exports`'u `workerd` / `worker` / `browser` koşullarında
-`src/fetch.js`'e yönlenir; Wrangler/esbuild bunu otomatik seçer, ek ayar gerekmez ve `nodejs_compat`
-bayrağı **gerekmez**. Bu giriş ortam değişkeni, Node modülü ve modül düzeyi durum kullanmaz;
-yapılandırma `createClient` ile istek başına verilir (Workers'ta secret'lar `env` binding'inden gelir).
-Tip tanımları pakettedir (`node/types`).
+Aynı giriş (`@clearance-rest/sdk`) Workers ve tarayıcıda da çalışır; ek ayar ve `nodejs_compat`
+bayrağı **gerekmez**. Ortam değişkeni olmayan bu çalışma zamanlarında yapılandırma `createClient`
+ile istek başına verilir (Workers'ta secret'lar `env` binding'inden gelir); ortam değişkeni kullanan
+singleton'lar yalnızca ortam değişkenleri varken işe yarar. Tip tanımları pakettedir (`node/types`).
 
 ```typescript
 import { createClient, ChallengePreconditionError } from '@clearance-rest/sdk';
@@ -369,19 +367,22 @@ export default {
 ```
 
 `createClient` seçenekleri: `apiKey`, `baseUrl` (varsayılan `https://api.clearance.rest`), `urls`
-(servis başına override), `timeout` (`X-Service-Timeout` varsayılanı, ms), `fetch` (varsayılan
-`globalThis.fetch`; transport enjeksiyonu), `observer` (`on_request`/`on_response`/`on_body`/
-`on_error`/`on_settled`; inspector'la aynı event alanları) ve `labels`. Node'da `require('@clearance-rest/sdk')`
-ortam değişkenleriyle yapılandırılan singleton'ları verir; `createClient` orada da kullanılabilir
-(`apiKey`/`baseUrl` verilmezse `CLEARANCE_REST_API_KEY` / `CLEARANCE_REST_URL`). `@clearance-rest/sdk/fetch`
-her ortamda ortam değişkeni okumayan girişi seçtirir. `with_labels` (AsyncLocalStorage), `flush` ve
-`INSPECTOR_URL` bağlantısı yalnızca Node girişindedir.
+(servis başına override), `timeout` (`X-Service-Timeout` varsayılanı, ms), `adapter` (axios adapter'ı
+ya da adapter adları; varsayılan `['fetch', 'xhr', 'http']`; transport enjeksiyonu), `observer`
+(`on_request`/`on_response`/`on_body`/`on_error`/`on_settled`; bir `@sqaft/inspector-sdk`
+`create_inspector(...)` örneği de verilebilir) ve `labels`. `require('@clearance-rest/sdk')`
+ortam değişkenleriyle yapılandırılan singleton'ları da verir; `createClient` orada da kullanılabilir
+(`apiKey`/`baseUrl` verilmezse `CLEARANCE_REST_API_KEY` / `CLEARANCE_REST_URL`). `flush` ve
+`INSPECTOR_URL` bağlantısı singleton'lar içindir; `createClient` için izleme `observer` ile verilir.
+`with_labels` Node'da AsyncLocalStorage, Workers/tarayıcıda (AsyncLocalStorage yok) `with_labels`
+çalıştığı sürece başlatılan isteklere uygulanan bir yığındır; kesin ayrım gereken yerde label'lar
+`options.labels` ile verilir.
 
 ---
 
-## Labels — inspector facet'leri (yalnızca Node)
+## Labels — inspector facet'leri
 
-`INSPECTOR_URL` açıkken her istek `@sqaft/reverse-inspector`'a bir `labels` objesi
+`INSPECTOR_URL` açıkken (ya da `createClient({ observer })` ile) her istek `@sqaft/inspector-api`'ye bir `labels` objesi
 (key→value map) taşır — UI'da facet filtrelemenin temeli. SDK her isteğe kendi
 `op`'unu (`captchas.resolve` / `emails.wait` / `numbers.wait` / `numbers.rent` /
 `numbers.release` / `numbers.list` / `numbers.{countries,services,prices}`),
@@ -414,11 +415,10 @@ await with_labels({ account_id: 'acc_123', mission_code: 'deu' }, async () => {
 });
 ```
 
-`with_labels`, `@sqaft/reverse-client` kuruluysa onun `./labels` alt-path'indeki aynı
-AsyncLocalStorage'dır (impit yüklenmez); bu yüzden o paketin kendi client'larıyla (ör. tüketici
-tarafının kendi istekleri) paylaşılan bağlam SDK isteklerine de yansır ve üst katmanda bir kez
-sarmalamak yeter. Paket kurulu değilse yerel bir bağlam kullanılır. Workers/tarayıcı girişinde
-`with_labels` yoktur; label'lar `createClient({ labels })` ve `options.labels` ile verilir.
+`with_labels`, `@sqaft/inspector-sdk`'nın `with_labels` bağlamıdır; tüketicinin aynı paketle
+kurduğu bağlam (ör. `@sqaft/reverse-client` ya da axios istekleri için) SDK isteklerine de yansır ve
+üst katmanda bir kez sarmalamak yeter. Label'lar ayrıca `createClient({ labels })` ve
+`options.labels` ile verilebilir.
 
 **Öncelik** (sonraki, öncekini ezer): `with_labels(...)` bağlamı → `options.labels` →
 SDK'nın kendi `op`/`captcha_type`/`captcha_provider`/`email_provider`/`number_provider`/`service` label'ları. Yani çağıran `op`'u ezemez;
@@ -484,7 +484,7 @@ console.log(err.request_id); // responseBody'den okunan korelasyon kimliği (var
 
 ### `flush` — bekleyen inspector event'lerini akıt
 
-`INSPECTOR_URL` açıkken elde kalan monitoring event'lerini gönderir; uzun ömürlü
+`INSPECTOR_URL` açıkken elde kalan event'leri gönderir; uzun ömürlü
 process'ler kapanışta çağırabilir. `INSPECTOR_URL` set edilmemişse no-op.
 
 ```javascript
@@ -536,11 +536,17 @@ composer require clearance-rest/sdk:^3.1
   `CLEARANCE_REST_{URL,CAPTCHAS_URL,EMAILS_URL,NUMBERS_URL,WEBHOOKS_URL}` ortam değişkenlerine düşer
   (Node SDK'sıyla aynı isimler).
 
+**Inspector** (PHP): `INSPECTOR_URL` (ve `INSPECTOR_KEY`, `INSPECTOR_MAX_BODY_BYTES`) set edilmişse ya da
+`new Client(inspector: new \Sqaft\InspectorSdk\Inspector([...]))` verilirse her isteğin yaşam
+döngüsü Node SDK'sıyla aynı event'ler ve `op` / provider label'larıyla `@sqaft/inspector-api`'ye bildirilir
+(`service: clearance-rest-sdk`). Çağrı ağacına label eklemek için `Sqaft\InspectorSdk\Labels::with([...], fn)`,
+tüm isteklere sabit label için `new Client(labels: [...])`. Event'ler Guzzle middleware'i ile değil
+`Transport` içinde üretilir (enjekte edilen `httpClient`'ın handler yığınına müdahale edilemez).
+`Inspector` kuyruğu process kapanırken otomatik gönderilir; `$inspector->flush()` ile elle de gönderilebilir.
+
 **Node SDK'sından farklar** (Node'a özgü, PHP'de karşılığı yok): `signal` (iptal) parametresi,
-`labels`/`with_labels` (inspector facet'leri), `INSPECTOR_URL` monitoring'i,
-`resolveOutcome`/`stampRequestId`/`flush` yardımcıları, `observer` ve Cloudflare Workers/tarayıcı
-girişi (`createClient`, `fetch` enjeksiyonu). Bunlar Node/Workers runtime'ına özgü altyapı olduğu için
-PHP'ye taşınmadı. Transport enjeksiyonunun PHP karşılığı zaten vardır: `httpClient`
+`resolveOutcome`/`stampRequestId`/`flush` yardımcıları, `observer` ve `createClient`'ın `adapter`
+enjeksiyonu. Transport enjeksiyonunun PHP karşılığı zaten vardır: `httpClient`
 (`GuzzleHttp\ClientInterface`). Yeni servis metodlarının tamamı iki SDK'da eşit kapsamdadır.
 
 ### Kullanım

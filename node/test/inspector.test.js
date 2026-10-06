@@ -1,6 +1,6 @@
 // Inspector izleme: `INSPECTOR_URL` set edilince SDK isteklerinin yaşam döngüsü event'leri
-// (request → response → body → settled; kural hatasında `error` phase=domain) inspector'ın
-// `/api/ingest` ucuna, `@sqaft/reverse-client`'ın monitoring observer'ı üzerinden gönderilir.
+// (request → response → body → settled; kural hatasında ek olarak `error` phase=domain) inspector'ın
+// `/api/ingest` ucuna, `@sqaft/inspector-sdk` ile gönderilir.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -96,12 +96,14 @@ test('rule error: error (phase=domain) + settled(error); the error carries the s
 		await sdk.flush();
 
 		assert.ok(err instanceof sdk.ChallengeRequestError);
-		assert.deepEqual(ctx.events.map((e) => e.type), [ 'request', 'response', 'body', 'error', 'settled' ]);
+		// Yanıt taşıma düzeyinde tamamlandığı için `settled(ok)` kapanır; sınıflandırma hatası aynı isteğe
+		// `error` (phase=domain) olarak bağlanır ve inspector isteği `error` olarak gösterir.
+		assert.deepEqual(ctx.events.map((e) => e.type), [ 'request', 'response', 'body', 'settled', 'error' ]);
 		const errorEvent = ctx.events.find((e) => e.type === 'error');
 		assert.equal(errorEvent.phase, 'domain');
 		assert.equal(errorEvent.error.name, 'ChallengeRequestError');
 		assert.equal(errorEvent.error.message, 'the number does not belong to this project');
-		assert.equal(ctx.events.find((e) => e.type === 'settled').outcome, 'error');
+		assert.equal(response_status(ctx.events), 404);
 		assert.equal(err.request_id, errorEvent.request_id);
 		assert.equal(new Set(ctx.events.map((e) => e.request_id)).size, 1);
 	});
@@ -112,8 +114,9 @@ test('a server timeout (200 + error: timeout) becomes ChallengeTimeoutError and 
 		const sdk = freshSdk(env(ctx));
 		await assert.rejects(sdk.emails.wait({ emailAccount: 'a@b.c', timeout: 1000 }), sdk.ChallengeTimeoutError);
 		await sdk.flush();
-		assert.equal(ctx.events.at(-1).type, 'settled');
-		assert.equal(ctx.events.at(-1).outcome, 'error');
+		const errorEvent = ctx.events.find((e) => e.type === 'error');
+		assert.equal(errorEvent.phase, 'domain');
+		assert.equal(errorEvent.error.name, 'ChallengeTimeoutError');
 		assert.equal(ctx.events.find((e) => e.type === 'request').headers['X-Service-Timeout'], '1000');
 	});
 });
@@ -142,10 +145,10 @@ test('network error: error (phase=network) + settled(error); ChallengeRequestErr
 	}
 });
 
-test('the consumer reverse-client label context is reflected in SDK events (same AsyncLocalStorage)', async () => {
+test('the consumer with_labels context from @sqaft/inspector-sdk is reflected in SDK events (same context)', async () => {
 	await withServers((req, res) => json(res, { success: true }), async (ctx) => {
 		const sdk = freshSdk(env(ctx));
-		const consumer = require('@sqaft/reverse-client/labels');
+		const consumer = require('@sqaft/inspector-sdk');
 		await consumer.with_labels({ account_id: 'acc-9', op: 'vfs.auth.login' }, () => sdk.numbers.list());
 		await sdk.flush();
 		const request = ctx.events.find((e) => e.type === 'request');
@@ -164,15 +167,24 @@ test('without INSPECTOR_URL no event is emitted and flush is a no-op', async () 
 	});
 });
 
-test('createClient({ observer }): your own observer gets the same events (also works in Workers)', async () => {
-	const { createClient } = require('../src/fetch.js');
+const response_status = (events) => events.find((e) => e.type === 'response').status;
+
+test('createClient({ observer }): your own observer gets the same events (any runtime)', async () => {
+	const { createClient } = require('../src/index.js');
 	const seen = [];
 	const observer = new Proxy({}, { get: (_, prop) => (typeof prop === 'string' && prop.startsWith('on_') ? (payload) => seen.push([ prop, payload ]) : undefined) });
 	const client = createClient({
 		apiKey: 'k',
 		labels: { app: 'worker-1' },
 		observer,
-		fetch: async () => new Response(JSON.stringify({ success: true, items: [], next_cursor: null }), { status: 200, headers: { 'content-type': 'application/json' } }),
+		adapter: async (config) => ({
+			data: JSON.stringify({ success: true, items: [], next_cursor: null }),
+			status: 200,
+			statusText: '',
+			headers: { 'content-type': 'application/json' },
+			config,
+			request: {},
+		}),
 	});
 	await client.numbers.search();
 

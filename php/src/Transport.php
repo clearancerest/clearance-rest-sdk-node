@@ -8,6 +8,9 @@ use ClearanceRest\Exceptions\ChallengeTimeoutException;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\GuzzleException;
+use Sqaft\InspectorSdk\Inspector;
+use Sqaft\InspectorSdk\Labels;
+use Sqaft\InspectorSdk\Transport as InspectorTransport;
 
 /**
  * Servis isteklerini yürütür: `X-Service-Timeout` + `X-API-Key` header'ları,
@@ -15,6 +18,10 @@ use GuzzleHttp\Exception\GuzzleException;
  *
  * SDK ASLA süresiz beklemez — servis ölse ya da ağ sessizce düşse bile istemci
  * en geç (server timeout + grace)'te bir `ChallengeTimeoutException` ile döner.
+ *
+ * `$inspector` verilirse her isteğin yaşam döngüsü (`request`, `response`, `body`, `error`,
+ * `settled`) inspector'a bildirilir. Event'ler burada üretilir (Guzzle middleware'i değil),
+ * çünkü enjekte edilen `$httpClient`'ın handler yığınına müdahale edilemez.
  */
 final class Transport
 {
@@ -23,6 +30,9 @@ final class Transport
 		private readonly ?string $apiKey,
 		private readonly int $defaultTimeoutMs = 120_000,
 		private readonly int $graceMs = 15_000,
+		private readonly ?Inspector $inspector = null,
+		/** @var array<string, mixed> tüm isteklerin event'lerine eklenen taban label'lar */
+		private readonly array $baseLabels = [],
 	) {
 	}
 
@@ -58,6 +68,7 @@ final class Transport
 	 *   headers?: array<string, string>,
 	 *   timeout?: int|null,
 	 *   service?: string,
+	 *   labels?: array<string, mixed>,
 	 *   rules?: array<int, array{0: callable, 1: string}>|null,
 	 *   meta?: array<string, mixed>,
 	 * } $options
@@ -93,11 +104,28 @@ final class Transport
 		}
 
 		$startedAt = microtime(true);
+		$method = strtoupper($method);
+		$event = $this->inspector === null ? null : [
+			'request_id' => InspectorTransport::newRequestId(),
+			'labels' => array_merge($this->baseLabels, Labels::current(), [ 'service' => $service ], $options['labels'] ?? []),
+			'method' => $method,
+			'url' => $url,
+		];
+		$elapsedMs = static fn (): float => round((microtime(true) - $startedAt) * 1000, 3);
+
+		$this->inspector?->onRequest($event + [
+			'attempt' => 1,
+			'headers' => $headers,
+			'body' => $body !== null ? json_encode($body) : null,
+		]);
 
 		try {
 			$response = $this->httpClient->request($method, $url, $requestOptions);
 		} catch (GuzzleException $e) {
 			$waitedMs = (int) ((microtime(true) - $startedAt) * 1000);
+
+			$this->inspector?->onError($event + [ 'attempt' => 1, 'phase' => 'network', 'error' => $e ]);
+			$this->inspector?->onSettled($event + [ 'attempts' => 1, 'outcome' => 'error', 'duration_ms' => $elapsedMs(), 'error' => $e ]);
 
 			if ($this->isTimeout($e)) {
 				throw new ChallengeTimeoutException('The request timed out (client deadline)', service: $service, waitedMs: $waitedMs);
@@ -107,10 +135,35 @@ final class Transport
 		}
 
 		$status = $response->getStatusCode();
+		$responseHeaders = [];
+		foreach ($response->getHeaders() as $name => $values) {
+			$responseHeaders[strtolower((string) $name)] = implode(', ', $values);
+		}
+		$this->inspector?->onResponse($event + [ 'attempt' => 1, 'status' => $status, 'headers' => $responseHeaders, 'duration_ms' => $elapsedMs() ]);
+
+		$readStartedAt = microtime(true);
 		$raw = (string) $response->getBody();
 		$data = $this->decode($raw);
+		$this->inspector?->onBody($event + [
+			'attempt' => 1,
+			'bytes' => strlen($raw),
+			'parse_ok' => $raw === '' || json_last_error() === JSON_ERROR_NONE,
+			'read_ms' => round((microtime(true) - $readStartedAt) * 1000, 3),
+			'raw_body' => $raw,
+		]);
 
-		return Outcome::resolve($data, [ 'status' => $status, 'service' => $service, ...$meta ], $rules);
+		try {
+			$result = Outcome::resolve($data, [ 'status' => $status, 'service' => $service, ...$meta ], $rules);
+		} catch (ChallengeException $e) {
+			$this->inspector?->onError($event + [ 'attempt' => 1, 'phase' => 'domain', 'error' => $e ]);
+			$this->inspector?->onSettled($event + [ 'attempts' => 1, 'outcome' => 'error', 'duration_ms' => $elapsedMs(), 'error' => $e ]);
+
+			throw $e;
+		}
+
+		$this->inspector?->onSettled($event + [ 'attempts' => 1, 'outcome' => 'ok', 'duration_ms' => $elapsedMs() ]);
+
+		return $result;
 	}
 
 	private function decode(string $raw): mixed

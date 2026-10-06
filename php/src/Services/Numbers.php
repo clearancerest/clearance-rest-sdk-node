@@ -55,6 +55,7 @@ final class Numbers
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.wait' ],
 			'rules' => $needCode
 				? [
 					[ static fn ($d) => $d === null || ($d['code'] ?? null) === null || $d['code'] === '', WaitNoCodeException::class ],
@@ -121,6 +122,7 @@ final class Numbers
 			'body' => $body,
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.rent', 'number_provider' => $numberProvider ],
 			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
@@ -142,6 +144,7 @@ final class Numbers
 			'body' => [ 'sid' => $sid ],
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.release' ],
 		]);
 	}
 
@@ -161,6 +164,7 @@ final class Numbers
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.list' ],
 		]);
 	}
 
@@ -177,6 +181,7 @@ final class Numbers
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.countries', 'number_provider' => $numberProvider ],
 			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
@@ -196,6 +201,7 @@ final class Numbers
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.services', 'number_provider' => $numberProvider ],
 			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
@@ -219,6 +225,7 @@ final class Numbers
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.prices', 'number_provider' => $numberProvider ],
 			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
@@ -293,6 +300,7 @@ final class Numbers
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.availables', 'number_provider' => 'twilio' ],
 			'meta' => [ 'number_provider' => 'twilio' ],
 		]);
 	}
@@ -313,6 +321,7 @@ final class Numbers
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.operators', 'number_provider' => $numberProvider ],
 			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
@@ -333,6 +342,7 @@ final class Numbers
 			'body' => [ 'sid' => $sid ],
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.resend', 'number_provider' => $numberProvider ],
 			'meta' => [ 'number_provider' => $numberProvider ],
 		]);
 	}
@@ -359,6 +369,7 @@ final class Numbers
 			'body' => $body,
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.claim_token', 'number_provider' => 'mobile' ],
 			'meta' => [ 'number_provider' => 'mobile' ],
 		]);
 	}
@@ -382,6 +393,7 @@ final class Numbers
 			'body' => $body,
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.mobile_claim_ticket', 'number_provider' => 'mobile' ],
 			'meta' => [ 'number_provider' => 'mobile' ],
 		]);
 
@@ -438,6 +450,7 @@ final class Numbers
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.search' ],
 		]);
 	}
 
@@ -485,6 +498,7 @@ final class Numbers
 			'method' => 'GET',
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.get' ],
 		]);
 	}
 
@@ -510,6 +524,7 @@ final class Numbers
 			'headers' => Query::ifMatch($ifMatch),
 			'timeout' => $timeout,
 			'service' => 'numbers',
+			'labels' => [ 'op' => 'numbers.update_metadata' ],
 		]);
 	}
 }
