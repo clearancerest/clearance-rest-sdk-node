@@ -49,7 +49,7 @@ Her iki SDK da aynı servisleri, aynı auth ve timeout sözleşmesiyle sarar.
   (camelCase) yeterlidir.
 
 Her iki SDK da REST yüzeyinin aynı alt kümesini sarar: `captchas.resolve`;
-`emails.wait/oauthStart/oauthResult/accounts/disconnect`; `numbers.wait/rent/
+`emails.wait/oauthStart/oauthResult/accounts/disconnect/addCloudflareAddress`; `numbers.wait/rent/
 rentCheapest/release/list/countries/services/prices/availables/operators/resend/
 claimToken/claimSocketUrl/downloadApkUrl`; envanter ve metadata: `numbers.search/iterate/get/
 updateMetadata`, `emails.searchAccounts/iterateAccounts/getAccount/updateAccountMetadata`;
@@ -170,6 +170,11 @@ const { accounts } = await clearanceRest.emails.accounts({ emailProvider: 'gmail
 
 // Bir hesabın bağlantısını kes (zaten bağlı değilse servis 404 döner)
 await clearanceRest.emails.disconnect({ emailProvider: 'gmail', email: 'a@b.com' });
+
+// Cloudflare Email Routing adresini projeye ekle (alan adı projenin cloudflare hesabında tanımlı olmalı;
+// adres zaten kayıtlıysa servis 409 döner) ve kaldır — `emailProvider: 'cloudflare'` yalnızca `disconnect` için geçerlidir
+const { account } = await clearanceRest.emails.addCloudflareAddress({ email: 'inbox@example.com' });
+await clearanceRest.emails.disconnect({ emailProvider: 'cloudflare', email: 'inbox@example.com' });
 ```
 
 #### Numbers / SMS: `wait`
@@ -592,6 +597,11 @@ try {
 } catch (\ClearanceRest\Exceptions\ChallengeRequestException $e) {
     if ($e->getStatus() !== 404) throw $e; // 404 = zaten bağlı değildi, idempotent kabul et
 }
+
+// Cloudflare Email Routing adresi: alan adı projenin cloudflare hesabında tanımlı olmalı,
+// adres zaten kayıtlıysa servis 409 döner. Kaldırmak için `disconnect('cloudflare', ...)`.
+$account = $client->emails->addCloudflareAddress('inbox@example.com')['account'];
+$client->emails->disconnect('cloudflare', 'inbox@example.com');
 ```
 
 #### Numbers: `wait` / `rent` / `release` / `list`

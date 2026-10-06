@@ -140,3 +140,66 @@ test('disconnect: email is required', async () => {
 	const sdk = freshSdk({ INSPECTOR_URL: '' });
 	await assert.rejects(() => sdk.emails.disconnect({ emailProvider: 'gmail' }), (e) => e.name === 'ChallengeRequestError');
 });
+
+test('disconnect: cloudflare is accepted, other providers are rejected', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => (raw += c));
+		req.on('end', () => {
+			seen = { url: req.url, body: JSON.parse(raw || '{}') };
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ success: true }));
+		});
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
+		await sdk.emails.disconnect({ emailProvider: 'cloudflare', email: 'a@b.com', timeout: 5000 });
+		assert.equal(seen.url, '/cloudflare/accounts/disconnect');
+		assert.deepEqual(seen.body, { email: 'a@b.com' });
+		await assert.rejects(() => sdk.emails.disconnect({ emailProvider: 'yahoo', email: 'a@b.com' }), (e) => e.name === 'ChallengeRequestError');
+		await assert.rejects(() => sdk.emails.oauthStart({ emailProvider: 'cloudflare', returnUrl: 'https://x', clientState: 's' }), (e) => e.name === 'ChallengeRequestError');
+	} finally {
+		await srv.close();
+	}
+});
+
+test('addCloudflareAddress: POST /cloudflare/accounts { email }', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		let raw = '';
+		req.on('data', (c) => (raw += c));
+		req.on('end', () => {
+			seen = { method: req.method, url: req.url, body: JSON.parse(raw || '{}') };
+			res.writeHead(201, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ success: true, account: { email: 'a@b.com', email_provider: 'cloudflare' } }));
+		});
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.emails.addCloudflareAddress({ email: 'a@b.com', timeout: 5000 });
+		assert.equal(out.account.email_provider, 'cloudflare');
+		assert.equal(seen.method, 'POST');
+		assert.equal(seen.url, '/cloudflare/accounts');
+		assert.deepEqual(seen.body, { email: 'a@b.com' });
+	} finally {
+		await srv.close();
+	}
+});
+
+test('addCloudflareAddress: 409 (already registered) throws ChallengeRequestError with status 409; email is required', async () => {
+	const srv = await listen((req, res) => {
+		res.writeHead(409, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: false, error: 'email is already registered' }));
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
+		await assert.rejects(
+			() => sdk.emails.addCloudflareAddress({ email: 'a@b.com', timeout: 5000 }),
+			(e) => e.name === 'ChallengeRequestError' && e.status === 409,
+		);
+		await assert.rejects(() => sdk.emails.addCloudflareAddress({}), (e) => e.name === 'ChallengeRequestError');
+	} finally {
+		await srv.close();
+	}
+});

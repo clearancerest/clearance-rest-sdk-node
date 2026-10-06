@@ -9,7 +9,8 @@ use ClearanceRest\Transport;
 
 final class Emails
 {
-	private const KNOWN_PROVIDERS = [ 'gmail', 'outlook' ];
+	private const OAUTH_PROVIDERS = [ 'gmail', 'outlook' ];
+	private const DISCONNECT_PROVIDERS = [ 'gmail', 'outlook', 'cloudflare' ];
 
 	public function __construct(
 		private readonly Transport $transport,
@@ -17,10 +18,14 @@ final class Emails
 	) {
 	}
 
-	private function requireProvider(string $emailProvider): string
+	/**
+	 * @param string[] $allowed
+	 */
+	private function requireProvider(string $emailProvider, array $allowed = self::OAUTH_PROVIDERS): string
 	{
-		if (!in_array($emailProvider, self::KNOWN_PROVIDERS, true)) {
-			throw new ChallengeRequestException("emailProvider must be 'gmail' or 'outlook', got: {$emailProvider}", service: 'emails');
+		if (!in_array($emailProvider, $allowed, true)) {
+			$names = implode(' or ', array_map(static fn (string $name) => "'{$name}'", $allowed));
+			throw new ChallengeRequestException("emailProvider must be {$names}, got: {$emailProvider}", service: 'emails');
 		}
 
 		return $emailProvider;
@@ -159,7 +164,7 @@ final class Emails
 	 */
 	public function disconnect(string $emailProvider, string $email, ?int $timeout = null): array
 	{
-		$emailProvider = $this->requireProvider($emailProvider);
+		$emailProvider = $this->requireProvider($emailProvider, self::DISCONNECT_PROVIDERS);
 
 		$url = Transport::buildUrl($this->baseUrl, "/{$emailProvider}/accounts/disconnect");
 
@@ -169,6 +174,28 @@ final class Emails
 			'timeout' => $timeout,
 			'service' => 'emails',
 			'meta' => [ 'email_provider' => $emailProvider ],
+		]);
+	}
+
+	/**
+	 * Cloudflare Email Routing adresini projeye ekler (`POST /cloudflare/accounts`). Adresin alan
+	 * adı, projeye atanmış `cloudflare` hesabında tanımlı olmalıdır; adres zaten kayıtlıysa servis
+	 * `409` döner (`ChallengeRequestException`, `getStatus() === 409`).
+	 * Yanıt: `['success' => true, 'account' => [...]]`.
+	 *
+	 * @param string $email eklenecek adres (Zorunlu)
+	 * @return array<string, mixed>
+	 */
+	public function addCloudflareAddress(string $email, ?int $timeout = null): array
+	{
+		$url = Transport::buildUrl($this->baseUrl, '/cloudflare/accounts');
+
+		return $this->transport->send($url, [
+			'method' => 'POST',
+			'body' => [ 'email' => $email ],
+			'timeout' => $timeout,
+			'service' => 'emails',
+			'meta' => [ 'email_provider' => 'cloudflare' ],
 		]);
 	}
 

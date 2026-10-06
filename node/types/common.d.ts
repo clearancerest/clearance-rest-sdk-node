@@ -176,7 +176,9 @@ export interface EmailsService {
 	oauthStart(options: RequestOptions & { emailProvider: 'gmail' | 'outlook'; returnUrl: string; clientState: string }): Promise<any>;
 	oauthResult(options: RequestOptions & { emailProvider: 'gmail' | 'outlook'; token: string }): Promise<any>;
 	accounts(options: RequestOptions & { emailProvider: 'gmail' | 'outlook' }): Promise<any>;
-	disconnect(options: RequestOptions & { emailProvider: 'gmail' | 'outlook'; email: string }): Promise<any>;
+	disconnect(options: RequestOptions & { emailProvider: 'gmail' | 'outlook' | 'cloudflare'; email: string }): Promise<any>;
+	/** Cloudflare Email Routing adresini projeye ekler (`POST /emails/cloudflare/accounts`). */
+	addCloudflareAddress(options: RequestOptions & { email: string }): Promise<{ success: true; account: MailAccountItem }>;
 	/** Tüm provider'ların hesaplarını süzer (`GET /emails/accounts`), cursor sayfalı. */
 	searchAccounts(options?: MailAccountSearchOptions): Promise<{ success: true; accounts: MailAccountItem[]; next_cursor: Cursor | null }>;
 	iterateAccounts(options?: MailAccountSearchOptions): AsyncGenerator<MailAccountItem, void, undefined>;

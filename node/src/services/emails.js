@@ -8,11 +8,13 @@ const { ChallengeRequestError } = require('../errors');
 // hem de çağrı başına yapılandırılan `createClient` örneklerini üretir.
 function create({ config, sendRequest }) {
 
-	const KNOWN_PROVIDERS = [ 'gmail', 'outlook' ];
+	const OAUTH_PROVIDERS = [ 'gmail', 'outlook' ];
+	const DISCONNECT_PROVIDERS = [ ...OAUTH_PROVIDERS, 'cloudflare' ];
 
-	function requireProvider(provider) {
-		if (!KNOWN_PROVIDERS.includes(provider)) {
-			throw new ChallengeRequestError(`emailProvider must be 'gmail' or 'outlook', got: ${provider}`, {
+	function requireProvider(provider, allowed = OAUTH_PROVIDERS) {
+		if (!allowed.includes(provider)) {
+			const names = allowed.map((name) => `'${name}'`).join(' or ');
+			throw new ChallengeRequestError(`emailProvider must be ${names}, got: ${provider}`, {
 				service: 'emails',
 			});
 		}
@@ -179,12 +181,12 @@ function create({ config, sendRequest }) {
 
 	/**
 	 * Bir hesabın watch/subscription'ını durdurur ve kaydını siler
-	 * (`POST /{email_provider}/accounts/disconnect`). Hesap zaten bağlı değilse servis
-	 * `404` döner — bu durumda `ChallengeRequestError` fırlar (`getStatus() === 404`
-	 * ile ayırt edilebilir, bkz. README "Hatalar").
+	 * (`POST /{email_provider}/accounts/disconnect`). Cloudflare adreslerinde yalnızca kayıt
+	 * silinir. Hesap zaten bağlı değilse servis `404` döner — bu durumda `ChallengeRequestError`
+	 * fırlar (`getStatus() === 404` ile ayırt edilebilir, bkz. README "Hatalar").
 	 *
 	 * @param {object} options
-	 * @param {string} options.emailProvider - `gmail` ya da `outlook` (Zorunlu)
+	 * @param {string} options.emailProvider - `gmail`, `outlook` ya da `cloudflare` (Zorunlu)
 	 * @param {string} options.email - bağlantısı kesilecek hesabın adresi (Zorunlu)
 	 * @param {number} [options.timeout]
 	 * @param {AbortSignal} [options.signal]
@@ -192,7 +194,7 @@ function create({ config, sendRequest }) {
 	 * @returns {Promise<any>}
 	 */
 	async function disconnect(options = {}) {
-		const provider = requireProvider(options.emailProvider);
+		const provider = requireProvider(options.emailProvider, DISCONNECT_PROVIDERS);
 		if (!options.email) {
 			throw new ChallengeRequestError('email is required.', { service: 'emails' });
 		}
@@ -205,6 +207,34 @@ function create({ config, sendRequest }) {
 			service: 'emails',
 			labels: labelsFor('emails.disconnect', options, provider),
 			meta: { email_provider: provider },
+		});
+	}
+
+	/**
+	 * Cloudflare Email Routing adresini projeye ekler (`POST /cloudflare/accounts`). Adresin alan adı,
+	 * projeye atanmış `cloudflare` hesabında tanımlı olmalıdır; adres zaten kayıtlıysa servis `409`
+	 * döner (`ChallengeRequestError`, `getStatus() === 409`). Yanıt: `{ success, account }`.
+	 *
+	 * @param {object} options
+	 * @param {string} options.email - eklenecek adres (Zorunlu)
+	 * @param {number} [options.timeout]
+	 * @param {AbortSignal} [options.signal]
+	 * @param {Record<string, any>} [options.labels]
+	 * @returns {Promise<any>}
+	 */
+	async function addCloudflareAddress(options = {}) {
+		if (!options.email) {
+			throw new ChallengeRequestError('email is required.', { service: 'emails' });
+		}
+
+		return sendRequest(buildUrl(config.emailsUrl, '/cloudflare/accounts'), {
+			method: 'POST',
+			body: { email: options.email },
+			timeout: options.timeout,
+			signal: options.signal,
+			service: 'emails',
+			labels: labelsFor('emails.add_cloudflare_address', options, 'cloudflare'),
+			meta: { email_provider: 'cloudflare' },
 		});
 	}
 
@@ -307,6 +337,7 @@ function create({ config, sendRequest }) {
 		oauthResult,
 		accounts,
 		disconnect,
+		addCloudflareAddress,
 		searchAccounts,
 		iterateAccounts,
 		getAccount,

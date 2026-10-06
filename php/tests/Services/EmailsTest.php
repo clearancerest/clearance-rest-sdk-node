@@ -118,4 +118,46 @@ final class EmailsTest extends TestCase
 			$this->assertSame(404, $e->getStatus());
 		}
 	}
+	public function testDisconnectAcceptsCloudflareAndRejectsUnknownProviders(): void
+	{
+		$recorder = new RecordingClient([
+			new Response(200, [], json_encode([ 'success' => true ])),
+		]);
+		$emails = $this->clientWith($recorder)->emails;
+
+		$emails->disconnect('cloudflare', 'a@b.com');
+		$this->assertSame('/emails/cloudflare/accounts/disconnect', $recorder->lastRequest()->getUri()->getPath());
+
+		$this->expectException(ChallengeRequestException::class);
+		$emails->disconnect('yahoo', 'a@b.com');
+	}
+
+	public function testAddCloudflareAddressPostsEmail(): void
+	{
+		$recorder = new RecordingClient([
+			new Response(201, [], json_encode([ 'success' => true, 'account' => [ 'email' => 'a@b.com', 'email_provider' => 'cloudflare' ] ])),
+		]);
+
+		$out = $this->clientWith($recorder)->emails->addCloudflareAddress('a@b.com');
+
+		$request = $recorder->lastRequest();
+		$this->assertSame('cloudflare', $out['account']['email_provider']);
+		$this->assertSame('POST', $request->getMethod());
+		$this->assertSame('/emails/cloudflare/accounts', $request->getUri()->getPath());
+		$this->assertSame([ 'email' => 'a@b.com' ], json_decode((string) $request->getBody(), true));
+	}
+
+	public function testAddCloudflareAddressConflictThrows409(): void
+	{
+		$recorder = new RecordingClient([
+			new Response(409, [], json_encode([ 'success' => false, 'error' => 'email is already registered' ])),
+		]);
+
+		try {
+			$this->clientWith($recorder)->emails->addCloudflareAddress('a@b.com');
+			$this->fail('exception bekleniyordu');
+		} catch (ChallengeRequestException $e) {
+			$this->assertSame(409, $e->getStatus());
+		}
+	}
 }
