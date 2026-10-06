@@ -1,11 +1,11 @@
 // `INSPECTOR_URL` set edilmişse tekil servislerin (`captchas`, `emails`, `numbers`, `webhooks`)
 // istek event'leri (request, response, body, error, settled) inspector sunucusuna
-// (`@sqaft/inspector-api`) `@sqaft/inspector-sdk` ile gönderilir. Batch'leme, devre kesici ve ana akışı
+// (`@inspector-rest/api`) `@inspector-rest/sdk` ile gönderilir. Batch'leme, devre kesici ve ana akışı
 // asla etkilememe orada yaşar.
 //
 // Ortam değişkeni olmayan çalışma zamanlarında (Cloudflare Workers, tarayıcı) bu modül etkisizdir;
 // oralarda `createClient({ observer: create_inspector(...) })` kullanılır.
-const { create_inspector } = require('@sqaft/inspector-sdk');
+const { create_inspector } = require('@inspector-rest/sdk');
 
 const env = typeof process !== 'undefined' && process.env ? process.env : {};
 

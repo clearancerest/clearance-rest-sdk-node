@@ -1,6 +1,6 @@
 // Inspector izleme: `INSPECTOR_URL` set edilince SDK isteklerinin yaşam döngüsü event'leri
 // (request → response → body → settled; kural hatasında ek olarak `error` phase=domain) inspector'ın
-// `/api/ingest` ucuna, `@sqaft/inspector-sdk` ile gönderilir.
+// `/api/ingest` ucuna, `@inspector-rest/sdk` ile gönderilir.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -145,10 +145,10 @@ test('network error: error (phase=network) + settled(error); ChallengeRequestErr
 	}
 });
 
-test('the consumer with_labels context from @sqaft/inspector-sdk is reflected in SDK events (same context)', async () => {
+test('the consumer with_labels context from @inspector-rest/sdk is reflected in SDK events (same context)', async () => {
 	await withServers((req, res) => json(res, { success: true }), async (ctx) => {
 		const sdk = freshSdk(env(ctx));
-		const consumer = require('@sqaft/inspector-sdk');
+		const consumer = require('@inspector-rest/sdk');
 		await consumer.with_labels({ account_id: 'acc-9', op: 'vfs.auth.login' }, () => sdk.numbers.list());
 		await sdk.flush();
 		const request = ctx.events.find((e) => e.type === 'request');

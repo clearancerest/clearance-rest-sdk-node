@@ -20,7 +20,7 @@
     "cloudflare-workers"
   ],
   "dependencies": {
-    "@sqaft/inspector-sdk": "git+https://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@github.com/sqaft/sqaft-inspector-sdk.git",
+    "@inspector-rest/sdk": "git+https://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@github.com/inspectorrest/inspector-rest-sdk.git",
     "axios": "^1.7.9"
   },
   "engines": {

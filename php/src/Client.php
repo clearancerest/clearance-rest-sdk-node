@@ -8,7 +8,7 @@ use ClearanceRest\Services\Numbers;
 use ClearanceRest\Services\Webhooks;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\ClientInterface;
-use Sqaft\InspectorSdk\Inspector;
+use InspectorRest\Inspector;
 
 /**
  * clearance.rest servisleri (Captchas, Emails, Numbers, Webhooks) için istemci.
@@ -23,8 +23,8 @@ use Sqaft\InspectorSdk\Inspector;
  * (Node SDK'sıyla aynı isimler).
  *
  * `INSPECTOR_URL` set edilmişse (ya da `$inspector` verilmişse) her isteğin yaşam döngüsü
- * `@sqaft/inspector-api`'ye bildirilir; `INSPECTOR_KEY` ve `INSPECTOR_MAX_BODY_BYTES` aynı
- * şekilde okunur. Çağrı ağacına label eklemek için `Sqaft\InspectorSdk\Labels::with(...)`.
+ * `@inspector-rest/api`'ye bildirilir; `INSPECTOR_KEY` ve `INSPECTOR_MAX_BODY_BYTES` aynı
+ * şekilde okunur. Çağrı ağacına label eklemek için `InspectorRest\Labels::with(...)`.
  */
 final class Client
 {

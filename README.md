@@ -78,7 +78,7 @@ npm install @clearance-rest/sdk
   süresiz asılı kalmaz — `ChallengeTimeoutError` fırlatılır, otomatik retry yapılmaz.
 - **İptal**: her metod opsiyonel bir `signal` (AbortSignal) alır.
 - **Gözlemlenebilirlik**: `INSPECTOR_URL` set edilirse SDK her isteğin yaşam döngüsünü
-  `@sqaft/inspector-api`'ye `@sqaft/inspector-sdk` ile `service: clearance-rest-sdk` + `op` facet'iyle
+  `@inspector-rest/api`'ye `@inspector-rest/sdk` ile `service: clearance-rest-sdk` + `op` facet'iyle
   bildirir (istek/yanıt gövdeleri maskesiz, kırpılmadan iletilir). Servis kuralından fırlayan
   başarısız sonuçlar `phase: 'domain'` bir `error` event'i olarak görünür. Çağıran ek facet
   label'ı ekleyebilir (`options.labels` veya `with_labels(...)` — bkz. "Labels").
@@ -90,7 +90,7 @@ npm install @clearance-rest/sdk
 
 Tüm HTTP trafiği axios'tan geçer (`src/core/sender.js`): `X-Service-Timeout` + `X-API-Key`,
 zorunlu istemci deadline'ı, gövde ayrıştırma, deklaratif yanıt sınıflandırması (`rules`) ve
-yaşam döngüsü event'leri orada. TLS doğrulaması açıktır. Event'ler `@sqaft/inspector-sdk`'nın
+yaşam döngüsü event'leri orada. TLS doğrulaması açıktır. Event'ler `@inspector-rest/sdk`'nın
 axios adapter'ıyla üretilir; `INSPECTOR_URL` set edilmişse singleton'ların event'leri inspector'a
 gönderilir, `with_labels` bağlamı da bu pakettendir. `INSPECTOR_URL` set edilmemişse inspector hiç
 kurulmaz, davranış aynıdır.
@@ -369,7 +369,7 @@ export default {
 `createClient` seçenekleri: `apiKey`, `baseUrl` (varsayılan `https://api.clearance.rest`), `urls`
 (servis başına override), `timeout` (`X-Service-Timeout` varsayılanı, ms), `adapter` (axios adapter'ı
 ya da adapter adları; varsayılan `['fetch', 'xhr', 'http']`; transport enjeksiyonu), `observer`
-(`on_request`/`on_response`/`on_body`/`on_error`/`on_settled`; bir `@sqaft/inspector-sdk`
+(`on_request`/`on_response`/`on_body`/`on_error`/`on_settled`; bir `@inspector-rest/sdk`
 `create_inspector(...)` örneği de verilebilir) ve `labels`. `require('@clearance-rest/sdk')`
 ortam değişkenleriyle yapılandırılan singleton'ları da verir; `createClient` orada da kullanılabilir
 (`apiKey`/`baseUrl` verilmezse `CLEARANCE_REST_API_KEY` / `CLEARANCE_REST_URL`). `flush` ve
@@ -382,7 +382,7 @@ ortam değişkenleriyle yapılandırılan singleton'ları da verir; `createClien
 
 ## Labels — inspector facet'leri
 
-`INSPECTOR_URL` açıkken (ya da `createClient({ observer })` ile) her istek `@sqaft/inspector-api`'ye bir `labels` objesi
+`INSPECTOR_URL` açıkken (ya da `createClient({ observer })` ile) her istek `@inspector-rest/api`'ye bir `labels` objesi
 (key→value map) taşır — UI'da facet filtrelemenin temeli. SDK her isteğe kendi
 `op`'unu (`captchas.resolve` / `emails.wait` / `numbers.wait` / `numbers.rent` /
 `numbers.release` / `numbers.list` / `numbers.{countries,services,prices}`),
@@ -415,7 +415,7 @@ await with_labels({ account_id: 'acc_123', mission_code: 'deu' }, async () => {
 });
 ```
 
-`with_labels`, `@sqaft/inspector-sdk`'nın `with_labels` bağlamıdır; tüketicinin aynı paketle
+`with_labels`, `@inspector-rest/sdk`'nın `with_labels` bağlamıdır; tüketicinin aynı paketle
 kurduğu bağlam (ör. `@sqaft/reverse-client` ya da axios istekleri için) SDK isteklerine de yansır ve
 üst katmanda bir kez sarmalamak yeter. Label'lar ayrıca `createClient({ labels })` ve
 `options.labels` ile verilebilir.
@@ -537,9 +537,9 @@ composer require clearance-rest/sdk:^3.1
   (Node SDK'sıyla aynı isimler).
 
 **Inspector** (PHP): `INSPECTOR_URL` (ve `INSPECTOR_KEY`, `INSPECTOR_MAX_BODY_BYTES`) set edilmişse ya da
-`new Client(inspector: new \Sqaft\InspectorSdk\Inspector([...]))` verilirse her isteğin yaşam
-döngüsü Node SDK'sıyla aynı event'ler ve `op` / provider label'larıyla `@sqaft/inspector-api`'ye bildirilir
-(`service: clearance-rest-sdk`). Çağrı ağacına label eklemek için `Sqaft\InspectorSdk\Labels::with([...], fn)`,
+`new Client(inspector: new \InspectorRest\Inspector([...]))` verilirse her isteğin yaşam
+döngüsü Node SDK'sıyla aynı event'ler ve `op` / provider label'larıyla `@inspector-rest/api`'ye bildirilir
+(`service: clearance-rest-sdk`). Çağrı ağacına label eklemek için `InspectorRest\Labels::with([...], fn)`,
 tüm isteklere sabit label için `new Client(labels: [...])`. Event'ler Guzzle middleware'i ile değil
 `Transport` içinde üretilir (enjekte edilen `httpClient`'ın handler yığınına müdahale edilemez).
 `Inspector` kuyruğu process kapanırken otomatik gönderilir; `$inspector->flush()` ile elle de gönderilebilir.

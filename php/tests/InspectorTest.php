@@ -7,8 +7,8 @@ use ClearanceRest\Exceptions\ChallengeException;
 use ClearanceRest\Tests\Support\RecordingClient;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
-use Sqaft\InspectorSdk\Inspector;
-use Sqaft\InspectorSdk\Labels;
+use InspectorRest\Inspector;
+use InspectorRest\Labels;
 
 final class InspectorTest extends TestCase
 {

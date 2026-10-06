@@ -7,7 +7,7 @@
     "require": {
         "php": "^8.2",
         "guzzlehttp/guzzle": "^7.8",
-        "sqaft/inspector-sdk": "dev-main"
+        "inspector-rest/sdk": "dev-main"
     },
     "require-dev": {
         "phpunit/phpunit": "^11.0"
@@ -30,7 +30,7 @@
     "repositories": [
         {
             "type": "vcs",
-            "url": "https://github.com/sqaft/sqaft-inspector-sdk.git"
+            "url": "https://github.com/inspectorrest/inspector-rest-sdk.git"
         }
     ]
 }

@@ -8,9 +8,9 @@ use ClearanceRest\Exceptions\ChallengeTimeoutException;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\GuzzleException;
-use Sqaft\InspectorSdk\Inspector;
-use Sqaft\InspectorSdk\Labels;
-use Sqaft\InspectorSdk\Transport as InspectorTransport;
+use InspectorRest\Inspector;
+use InspectorRest\Labels;
+use InspectorRest\Transport as InspectorTransport;
 
 /**
  * Servis isteklerini yürütür: `X-Service-Timeout` + `X-API-Key` header'ları,

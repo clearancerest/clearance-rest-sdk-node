@@ -9,8 +9,8 @@
 //   const { items } = await client.numbers.search({ status: 'ACTIVE' });
 //
 // `INSPECTOR_URL` set edilmişse singleton'ların istek event'leri inspector'a gönderilir. `createClient`
-// için izleme `observer` (ör. `@sqaft/inspector-sdk`'dan `create_inspector(...)`) ile verilir.
-const { with_labels } = require('@sqaft/inspector-sdk');
+// için izleme `observer` (ör. `@inspector-rest/sdk`'dan `create_inspector(...)`) ile verilir.
+const { with_labels } = require('@inspector-rest/sdk');
 const { createClientCore } = require('./core/client');
 const { verifySignature, constructEvent } = require('./core/webhook-signature');
 const { resolveOutcome, stampRequestId } = require('./outcome');
@@ -43,7 +43,7 @@ const defaults = createClientCore({
  * @param {number} [options.timeout] - `X-Service-Timeout` varsayılanı (ms)
  * @param {any} [options.adapter] - axios adapter'ı ya da adapter adları (varsayılan `['fetch', 'xhr', 'http']`)
  * @param {object} [options.observer] - `on_request` / `on_response` / `on_body` / `on_error` / `on_settled`
- *   (bir `@sqaft/inspector-sdk` `create_inspector(...)` örneği de olabilir)
+ *   (bir `@inspector-rest/sdk` `create_inspector(...)` örneği de olabilir)
  * @param {Record<string, any>} [options.labels] - tüm isteklerin event'lerine eklenen label'lar
  */
 function createClient(options = {}) {
@@ -73,7 +73,7 @@ module.exports = {
 	stampRequestId,
 	// Bir çağrı ağacına key-value label enjekte eder — o ağaç içindeki tüm SDK istekleri (captchas/
 	// emails/numbers/webhooks) yaydıkları event'lere bu label'ları merge eder (bkz. README "Labels").
-	// `@sqaft/inspector-sdk`'nın `with_labels` bağlamıyla aynıdır. Örn:
+	// `@inspector-rest/sdk`'nın `with_labels` bağlamıyla aynıdır. Örn:
 	//   with_labels({ account_id, mission_code }, () => captchas.resolve({ ... }))
 	with_labels,
 	// Ağ isteği yapmayan webhook imza yardımcıları (aynıları `webhooks.verifySignature` /

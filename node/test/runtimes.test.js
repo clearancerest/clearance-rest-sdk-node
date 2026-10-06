@@ -1,5 +1,5 @@
 // Tek mantık her çalışma zamanında: `workerd` / `worker` / `browser` koşullarıyla yüklenen paket
-// (axios'un tarayıcı yapısı + inspector-sdk'nın universal platformu) gerçek bir HTTP sunucusuna istek atar
+// (axios'un tarayıcı yapısı + @inspector-rest/sdk'nın universal platformu) gerçek bir HTTP sunucusuna istek atar
 // ve aynı event'leri üretir.
 const test = require('node:test');
 const assert = require('node:assert/strict');

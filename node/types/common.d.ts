@@ -304,7 +304,7 @@ export interface ClientOptions {
 	timeout?: number;
 	/** axios adapter'ı ya da adapter adları (varsayılan `['fetch', 'xhr', 'http']`); transport enjeksiyonu. */
 	adapter?: unknown;
-	/** İstek yaşam döngüsü event'lerini alır (ör. `@sqaft/inspector-sdk`'nın `create_inspector(...)` örneği ya da kendi izleme/log gönderiminiz). */
+	/** İstek yaşam döngüsü event'lerini alır (ör. `@inspector-rest/sdk`'nın `create_inspector(...)` örneği ya da kendi izleme/log gönderiminiz). */
 	observer?: RequestObserver;
 	/** Tüm isteklerin event'lerine eklenen label'lar. */
 	labels?: Record<string, any>;

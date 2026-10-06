@@ -3,11 +3,11 @@
 // (kurallar) ve yaşam döngüsü event'lerinin `observer`'a yayılması.
 //
 // Tek mantık her çalışma zamanında çalışır (Node ≥ 20, Cloudflare Workers, tarayıcı): HTTP axios ile
-// yapılır (varsayılan adapter sırası `fetch` → `xhr` → `http`) ve event'ler `@sqaft/inspector-sdk`'nın
+// yapılır (varsayılan adapter sırası `fetch` → `xhr` → `http`) ve event'ler `@inspector-rest/sdk`'nın
 // axios adapter'ıyla üretilir. Ortam değişkeni ve Node modülü kullanılmaz; bunlar dışarıdan enjekte edilir.
 
 const axios = require('axios');
-const instrumentAxios = require('@sqaft/inspector-sdk/axios');
+const instrumentAxios = require('@inspector-rest/sdk/axios');
 const { ChallengeError, ChallengeRequestError, ChallengeTimeoutError } = require('../errors');
 const { ServiceTimeoutError, PreconditionFailedError, HttpError, OperationFailedError } = require('../errors/rule-errors');
 const { resolveRules, stampBody, markReported } = require('./outcome');
