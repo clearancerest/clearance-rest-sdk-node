@@ -211,6 +211,27 @@ function create({ config, sendRequest }) {
 	}
 
 	/**
+	 * Projeye atanmış `cloudflare` hesabının alan adları (`GET /cloudflare/domains`); adresler yalnızca
+	 * bu alan adlarında eklenebilir. Hesap atanmamışsa liste boştur. Yanıt: `{ success, domains }`.
+	 *
+	 * @param {object} [options]
+	 * @param {number} [options.timeout]
+	 * @param {AbortSignal} [options.signal]
+	 * @param {Record<string, any>} [options.labels]
+	 * @returns {Promise<any>}
+	 */
+	async function listCloudflareDomains(options = {}) {
+		return sendRequest(buildUrl(config.emailsUrl, '/cloudflare/domains'), {
+			method: 'GET',
+			timeout: options.timeout,
+			signal: options.signal,
+			service: 'emails',
+			labels: labelsFor('emails.list_cloudflare_domains', options, 'cloudflare'),
+			meta: { email_provider: 'cloudflare' },
+		});
+	}
+
+	/**
 	 * Cloudflare Email Routing adresini projeye ekler (`POST /cloudflare/accounts`). Adresin alan adı,
 	 * projeye atanmış `cloudflare` hesabında tanımlı olmalıdır; adres zaten kayıtlıysa servis `409`
 	 * döner (`ChallengeRequestError`, `getStatus() === 409`). Yanıt: `{ success, account }`.
@@ -337,6 +358,7 @@ function create({ config, sendRequest }) {
 		oauthResult,
 		accounts,
 		disconnect,
+		listCloudflareDomains,
 		addCloudflareAddress,
 		searchAccounts,
 		iterateAccounts,

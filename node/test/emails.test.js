@@ -164,6 +164,23 @@ test('disconnect: cloudflare is accepted, other providers are rejected', async (
 	}
 });
 
+test('listCloudflareDomains: GET /cloudflare/domains', async () => {
+	let seen;
+	const srv = await listen((req, res) => {
+		seen = { method: req.method, url: req.url };
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ success: true, domains: ['a.com', 'b.com'] }));
+	});
+	try {
+		const sdk = freshSdk({ CLEARANCE_REST_EMAILS_URL: srv.url, INSPECTOR_URL: '' });
+		const out = await sdk.emails.listCloudflareDomains({ timeout: 5000 });
+		assert.deepEqual(out.domains, ['a.com', 'b.com']);
+		assert.deepEqual(seen, { method: 'GET', url: '/cloudflare/domains' });
+	} finally {
+		await srv.close();
+	}
+});
+
 test('addCloudflareAddress: POST /cloudflare/accounts { email }', async () => {
 	let seen;
 	const srv = await listen((req, res) => {

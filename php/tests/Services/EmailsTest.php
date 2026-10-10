@@ -132,6 +132,20 @@ final class EmailsTest extends TestCase
 		$emails->disconnect('yahoo', 'a@b.com');
 	}
 
+	public function testListCloudflareDomainsGetsDomains(): void
+	{
+		$recorder = new RecordingClient([
+			new Response(200, [], json_encode([ 'success' => true, 'domains' => [ 'a.com', 'b.com' ] ])),
+		]);
+
+		$out = $this->clientWith($recorder)->emails->listCloudflareDomains();
+
+		$request = $recorder->lastRequest();
+		$this->assertSame([ 'a.com', 'b.com' ], $out['domains']);
+		$this->assertSame('GET', $request->getMethod());
+		$this->assertSame('/emails/cloudflare/domains', $request->getUri()->getPath());
+	}
+
 	public function testAddCloudflareAddressPostsEmail(): void
 	{
 		$recorder = new RecordingClient([

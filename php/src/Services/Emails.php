@@ -183,6 +183,24 @@ final class Emails
 	}
 
 	/**
+	 * Projeye atanmış `cloudflare` hesabının alan adları (`GET /cloudflare/domains`); adresler
+	 * yalnızca bu alan adlarında eklenebilir. Hesap atanmamışsa liste boştur.
+	 * Yanıt: `['success' => true, 'domains' => ['example.com', ...]]`.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function listCloudflareDomains(?int $timeout = null): array
+	{
+		return $this->transport->send(Transport::buildUrl($this->baseUrl, '/cloudflare/domains'), [
+			'method' => 'GET',
+			'timeout' => $timeout,
+			'service' => 'emails',
+			'labels' => [ 'op' => 'emails.list_cloudflare_domains', 'email_provider' => 'cloudflare' ],
+			'meta' => [ 'email_provider' => 'cloudflare' ],
+		]);
+	}
+
+	/**
 	 * Cloudflare Email Routing adresini projeye ekler (`POST /cloudflare/accounts`). Adresin alan
 	 * adı, projeye atanmış `cloudflare` hesabında tanımlı olmalıdır; adres zaten kayıtlıysa servis
 	 * `409` döner (`ChallengeRequestException`, `getStatus() === 409`).

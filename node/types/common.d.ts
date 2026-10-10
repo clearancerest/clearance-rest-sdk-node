@@ -176,6 +176,8 @@ export interface EmailsService {
 	oauthResult(options: RequestOptions & { emailProvider: 'gmail' | 'outlook'; token: string }): Promise<any>;
 	accounts(options: RequestOptions & { emailProvider: 'gmail' | 'outlook' }): Promise<any>;
 	disconnect(options: RequestOptions & { emailProvider: 'gmail' | 'outlook' | 'cloudflare'; email: string }): Promise<any>;
+	/** Projeye atanmış Cloudflare hesabının alan adları (`GET /emails/cloudflare/domains`); hesap atanmamışsa boş. */
+	listCloudflareDomains(options?: RequestOptions): Promise<{ success: true; domains: string[] }>;
 	/** Cloudflare Email Routing adresini projeye ekler (`POST /emails/cloudflare/accounts`). */
 	addCloudflareAddress(options: RequestOptions & { email: string }): Promise<{ success: true; account: MailAccountItem }>;
 	/** Tüm provider'ların hesaplarını süzer (`GET /emails/accounts`), cursor sayfalı. */
