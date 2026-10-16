@@ -1,5 +1,5 @@
 // Motor içi `resolve_outcome` kuralları eşleşen sonucu `new Result(body, meta)` diye
-// çağırır (bkz. @sqaft/reverse-client "Rule kontratı"). Mevcut hata sınıflarının imzası
+// çağırır (bkz. @sqaft-reverse/client "Rule kontratı"). Mevcut hata sınıflarının imzası
 // `(message, options)` olduğu için, mesajı/alanları GÖVDEDEN türeten ince alt sınıflar
 // gerekiyor (tüketici tarafındaki benzer hata sınıflarıyla aynı desen).
 //

@@ -419,7 +419,7 @@ await with_labels({ account_id: 'acc_123', mission_code: 'deu' }, async () => {
 ```
 
 `with_labels`, `@inspector-rest/sdk`'nın `with_labels` bağlamıdır; tüketicinin aynı paketle
-kurduğu bağlam (ör. `@sqaft/reverse-client` ya da axios istekleri için) SDK isteklerine de yansır ve
+kurduğu bağlam (ör. `@sqaft-reverse/client` ya da axios istekleri için) SDK isteklerine de yansır ve
 üst katmanda bir kez sarmalamak yeter. Label'lar ayrıca `createClient({ labels })` ve
 `options.labels` ile verilebilir.
 

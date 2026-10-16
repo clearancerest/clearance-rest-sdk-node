@@ -73,7 +73,7 @@ function create({ config, sendRequest }) {
 
 		// code_regex + requireCode mantığı "hangi kuralı dahil et"e indirgeniyor: kod zorunluysa
 		// eksik-kod kuralı öne konur, aksi halde sadece 'ok'. Sınıflandırma motorda çalışır
-		// (bkz. @sqaft/reverse-client "Rule kontratı").
+		// (bkz. @sqaft-reverse/client "Rule kontratı").
 		const needCode = codeRegex != null && (options.requireCode ?? true);
 
 		return sendRequest(url, {

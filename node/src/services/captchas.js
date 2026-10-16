@@ -60,7 +60,7 @@ function create({ config, sendRequest }) {
 			if (!CONTROL_OPTIONS.has(key) && value !== undefined) body[toSnakeCase(key)] = value;
 		}
 
-		// Sınıflandırma motora devredildi (bkz. @sqaft/reverse-client "Rule kontratı"): kural
+		// Sınıflandırma motora devredildi (bkz. @sqaft-reverse/client "Rule kontratı"): kural
 		// eşleşince motor `settled` yayılmadan ÖNCE tipli hatayı fırlatır, aynı `request_id`'ye
 		// `phase: 'domain'` bir event bağlar. `captcha_type`/`captcha_provider` gövdede olduğu
 		// için `meta` ile de geçilir.

@@ -1,6 +1,6 @@
 # LEARNINGS
 
-## 2026-10-03 — `@sqaft/reverse-client` motoru (impit) Cloudflare Workers'ta yüklenemez
+## 2026-10-03 — `@sqaft-reverse/client` motoru (impit) Cloudflare Workers'ta yüklenemez
 Motorun `require('impit')` çağrısı native bir NAPI ikilisine bağlanır; workerd `.node` dosyası yükleyemez ve `nodejs_compat` bunu çözmez (Wrangler paketlerken `No loader is configured for ".node" files` ile durur, çalışma anında ise impit "non-standard runtime" hatası verir). Bu yüzden SDK'nın HTTP katmanı impit'siz, her çalışma zamanında çalışan bir gönderici kodundadır (`src/core/sender.js`).
 
 ## 2026-10-03 — Eski motor her isteği TLS doğrulaması kapalı atıyordu

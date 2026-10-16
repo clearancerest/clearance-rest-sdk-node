@@ -8,7 +8,7 @@ module.exports = class ChallengeError extends Error {
 	 * @param {number} [options.status]     - HTTP durum kodu (varsa)
 	 * @param {any}    [options.data]       - servisten dönen ham yanıt gövdesi
 	 * @param {string} [options.service]    - 'captchas' | 'emails' | 'numbers'
-	 * @param {string} [options.requestId]  - @sqaft/reverse-client korelasyon damgası (varsa)
+	 * @param {string} [options.requestId]  - @sqaft-reverse/client korelasyon damgası (varsa)
 	 */
 	constructor(message, options = {}) {
 		super(message);
