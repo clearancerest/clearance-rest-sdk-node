@@ -1,39 +1,64 @@
 {
-  "name": "@clearance-rest/sdk",
-  "version": "4.0.0",
-  "description": "SDK for clearance.rest services (Captchas, Emails, Numbers, Webhooks)",
-  "main": "node/src/index.js",
-  "files": [
-    "node/src",
-    "node/types"
-  ],
-  "scripts": {
-    "test": "node --test node/test/*.test.js"
-  },
-  "keywords": [
-    "clearance-rest",
-    "captcha",
-    "email",
-    "sms",
-    "webhook",
-    "sdk",
-    "cloudflare-workers"
-  ],
-  "dependencies": {
-    "@inspector-rest/sdk": "git+https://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@github.com/inspectorrest/inspector-rest-sdk.git",
-    "axios": "^1.7.9"
-  },
-  "engines": {
-    "node": ">=20"
-  },
-  "author": "",
-  "license": "MIT",
-  "types": "node/types/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./node/types/index.d.ts",
-      "default": "./node/src/index.js"
-    },
-    "./package.json": "./package.json"
-  }
+	"name": "@clearance-rest/sdk",
+	"version": "0.0.0",
+	"description": "Node SDK for clearance.rest: phone numbers, emails, captcha solving and webhooks.",
+	"type": "module",
+	"main": "./dist/cjs/index.js",
+	"module": "./dist/esm/index.js",
+	"types": "./dist/esm/index.d.ts",
+	"exports": {
+		".": {
+			"import": {
+				"types": "./dist/esm/index.d.ts",
+				"default": "./dist/esm/index.js"
+			},
+			"require": {
+				"types": "./dist/cjs/index.d.ts",
+				"default": "./dist/cjs/index.js"
+			}
+		},
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"dist"
+	],
+	"sideEffects": false,
+	"keywords": [
+		"clearance-rest",
+		"captcha",
+		"email",
+		"sms",
+		"webhook",
+		"sdk",
+		"cloudflare-workers"
+	],
+	"author": "Yakup Yigit <mail@yakupyigit.com>",
+	"license": "MIT",
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"generate:types": "node scripts/generate-types.mjs",
+		"build": "node scripts/build.mjs",
+		"prepare": "node scripts/build.mjs",
+		"typecheck": "tsc --noEmit && tsc -p tsconfig.build.json --noEmit",
+		"test": "node scripts/build.mjs && vitest run"
+	},
+	"dependencies": {
+		"axios": "^1.7.9"
+	},
+	"peerDependencies": {
+		"@inspector-rest/sdk": ">=0.0.1"
+	},
+	"peerDependenciesMeta": {
+		"@inspector-rest/sdk": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@types/node": "22.20.5",
+		"openapi-typescript": "7.13.0",
+		"typescript": "5.9.3",
+		"vitest": "3.2.7"
+	}
 }

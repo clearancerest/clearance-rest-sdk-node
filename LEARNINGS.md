@@ -1,17 +1,13 @@
 # LEARNINGS
 
-## 2026-10-03 — `@sqaft-reverse/client` motoru (impit) Cloudflare Workers'ta yüklenemez
-Motorun `require('impit')` çağrısı native bir NAPI ikilisine bağlanır; workerd `.node` dosyası yükleyemez ve `nodejs_compat` bunu çözmez (Wrangler paketlerken `No loader is configured for ".node" files` ile durur, çalışma anında ise impit "non-standard runtime" hatası verir). Bu yüzden SDK'nın HTTP katmanı impit'siz, her çalışma zamanında çalışan bir gönderici kodundadır (`src/core/sender.js`).
+## 2026-10-25 — OpenAPI belgesinde `components.schemas` boş, tipler path'ten türetilir
+API belgesindeki tüm şemalar uçlara satır içi gömülü olduğundan `openapi-typescript` adlandırılmış tip üretmez. Genel tipler (`NumberItem`, `EmailAccount`, ...) `src/types.ts` içinde `paths[...]` indekslenerek (`SuccessBody`, `RequestBody`) türetilir; `test/types.test.ts` bu türetmenin `never`'a düşmediğini denetler.
 
-## 2026-10-03 — Eski motor her isteği TLS doğrulaması kapalı atıyordu
-reverse-client `create_client` impit'i `ignoreTlsErrors: true` ile kuruyor; motorla atılan istekler sertifika doğrulamadan gider. SDK'nın göndericisi Node'un varsayılan TLS doğrulamasını kullanır ve motorun varsayılan XHR başlıklarını (`Accept-Language: tr-TR`, `Sec-Fetch-*`) göndermez.
+## 2026-10-25 — Bekleme zaman aşımı HTTP 200 ile gelir; 2xx yanıtlarda da `success` bakılmalı
+`/emails/wait` ve `/numbers/sms/wait` süre dolunca `200 { success: false, error: { code: "wait_timeout" } }` döner. Yalnızca HTTP durumuna bakan bir istemci bunu başarı sanır; taşıma katmanı her yanıtta `success === false` zarfını hata sayar. `captchas.resolve` bunun dışındadır: kendi `status` alanını (`solved` / `failed` / `timeout`) taşır ve yanıt olduğu gibi döner.
 
-## 2026-10-03 — Koşullu güncelleme (HTTP 412) `ChallengeRequestError`'ın alt sınıfı olarak eklendi
-Mevcut `catch (err) { if (err instanceof ChallengeRequestError) ... }` kodlarının davranışı değişmesin diye 412 için ayrı bir kök sınıf yerine `ChallengePreconditionError extends ChallengeRequestError` kullanıldı; `currentVersion` güncel metadata sürümünü taşır.
+## 2026-10-25 — Inspector `with_labels` bağlamını olay yayılırken kendisi birleştirir
+`@inspector-rest/sdk` label bağlamını (`with_labels`) her olayı üretirken okur; bu yüzden SDK'nın bağlamı bilmesi ya da yeniden dışa vermesi gerekmez, yalnızca olay payload'ındaki `labels` (`service`, `op`, istemci `labels`) taşınır. Kullanıcı `with_labels`'ı doğrudan inspector paketinden alır.
 
-## 2026-10-06 — axios'un `fetch` adapter'ı her çalışma zamanında aynı mantığı çalıştırır
-`adapter: ['fetch', 'xhr', 'http']` sırası Node ≥ 20, Workers ve tarayıcıda hep `fetch` adapter'ını seçer; böylece ayrı Node ve Workers girişlerine gerek kalmadı. `validateStatus: () => true`, `responseType: 'text'` ve identity `transformResponse` ile ham gövde bize gelir ve 2xx dışı yanıtlar da deklaratif kurallara girer. Test için `adapter` olarak düz bir fonksiyon verilebilir.
-
-## 2026-10-06 — Domain hatası `settled(ok)`'tan sonra gelir
-Yanıt taşıma düzeyinde tamamlandığı için inspector adapter'ı isteği `settled(ok)` kapatır; kuraldan fırlayan hata ardından `error` (`phase: domain`) olarak bildirilir. Inspector API bu sırayı kabul eder ve isteği `error` gösterir (geç gelen `settled(ok)` mevcut hatayı ezmez, domain hatası da yerleşik outcome'u `error`'a çevirir).
-
+## 2026-10-25 — `verbatimModuleSyntax` CommonJS çıktısıyla çakışır
+Aynı kaynaktan ESM (`dist/esm`) ve CommonJS (`dist/cjs`) üretilirken `verbatimModuleSyntax` CJS derlemesinde TS1286 hatası verir; tür içe aktarmaları açıkça `import type` ile yazılır ve bayrak kullanılmaz. `dist/cjs/package.json` (`type: commonjs`) build betiği tarafından yazılır, aksi halde kök paketin `type: module` ayarı CJS dosyalarını ESM sayar.
