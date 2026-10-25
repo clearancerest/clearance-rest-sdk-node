@@ -168,6 +168,8 @@ await client.captchas.resolve({ type: "hcaptcha", website_url: "...", website_ke
 await client.captchas.types();
 ```
 
+The response is typed by captcha type: after `result.type === "image_to_text" && result.status === "solved"`, `result.solution.text` is a `string`; for `turnstile` it is `result.solution.token`.
+
 The request body is `type`, the type-specific fields (named exactly as in the API: `website_url`, `website_key`, `proxy`, ...) and the optional `mode`. It is a closed, typed union: unknown fields are rejected with `ValidationError`, and TypeScript rejects them at compile time. `resolve` returns the response, which carries its own `status` (`solved`, `failed` or `timeout`); only HTTP errors and error envelopes throw. `mode: "browser"` throws `ProviderUnavailableError` when no browser worker is connected.
 
 ## Webhooks
@@ -347,5 +349,7 @@ Alternatively point `baseUrl` at a local HTTP server.
 | | `retryDelivery(id)` | `POST /webhooks/deliveries/{id}/retry` |
 | | `verifySignature(...)`, `constructEvent(...)` | local, no request |
 | `account` | `balance()` | `GET /account/balance` |
+
+The API's OpenAPI document names every operation after these methods (`operationId` `numbers.rent`, `numbers.listItems`, `emails.wait`, `webhooks.createEndpoint`, `account.balance`, ...).
 
 List methods return the response object (`items`, `accounts`, `links`, `deliveries` plus `next_cursor`); pass `cursor` to continue, or use the matching `iterate*` generator. Every method takes `{ signal, headers }` as its last argument.

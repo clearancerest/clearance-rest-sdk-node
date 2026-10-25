@@ -9,6 +9,7 @@ import type {
 	EmailMessage,
 	NumberItem,
 	SmsMessage,
+	WebhookDeliveryDetail,
 	WebhookEvent,
 } from "../src/index.js";
 
@@ -36,6 +37,18 @@ describe("tipler", () => {
 		>();
 		expectTypeOf<{ type: "turnstile"; website_url: string; website_key: string }>().toExtend<CaptchaResolveRequest>();
 		expectTypeOf<{ type: "turnstile"; website_url: string }>().not.toExtend<CaptchaResolveRequest>();
+	});
+
+	it("captcha yanıtında solution type ve status ile daralır", () => {
+		const result = {} as CaptchaResolveResponse;
+		if (result.type === "image_to_text" && result.status === "solved") expectTypeOf(result.solution.text).toBeString();
+		if (result.type === "turnstile" && result.status === "solved") expectTypeOf(result.solution.token).toBeString();
+		if (result.type === "geetest_v3" && result.status === "solved") expectTypeOf(result.solution.seccode).toBeString();
+		if (result.status === "failed") expectTypeOf(result.error.code).toBeString();
+	});
+
+	it("teslim ayrıntısının payload'ı olay zarfıdır", () => {
+		expectTypeOf<WebhookDeliveryDetail["payload"]>().toEqualTypeOf<WebhookEvent>();
 	});
 
 	it("webhook olayları type ile daralır", () => {

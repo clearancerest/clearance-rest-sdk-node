@@ -2,8 +2,11 @@
 // düzenlenmiş temiz bir yüzeydir. Yanıtlar API ile birebir aynıdır (alan adları snake_case). Metod parametreleri
 // camelCase'tir (`phoneNumber`, `maxPrice`) ve istekte snake_case'e çevrilir; yalnızca `captchas.resolve` gövdesi
 // (tipe özgü alanlar) ve `createAuthLink`'in `branding` nesnesi API'deki adlarla verilir.
-import type { paths } from "./generated/openapi.js";
+import type { components, paths } from "./generated/openapi.js";
 import type { Csv } from "./query.js";
+
+/** OpenAPI'deki adlandırılmış bileşenler. */
+type Schemas = components["schemas"];
 
 type Op<P extends keyof paths, M extends keyof paths[P]> = paths[P][M];
 type Json<T> = T extends { content: { "application/json": infer B } } ? B : never;
@@ -24,7 +27,7 @@ export type MetadataPatch = Record<string, unknown>;
 
 // ── Numbers ──────────────────────────────────────────────────────────────
 
-export type NumberItem = SuccessBody<"/numbers/items/{id}", "get">["item"];
+export type NumberItem = Schemas["NumberItem"];
 export type NumberType = NumberItem["type"];
 export type NumberStatus = NumberItem["status"];
 export type RentableNumberType = RequestBody<"/numbers/rent", "post">["type"];
@@ -78,7 +81,7 @@ export interface RentNumberRequest {
 }
 export type RentNumberResponse = SuccessBody<"/numbers/rent", "post">;
 
-/** `numbers.items.list` sorgusu. `status`, `type` ve `capability` dizi olarak da verilebilir. */
+/** `numbers.listItems` sorgusu. `status`, `type` ve `capability` dizi olarak da verilebilir. */
 export interface NumberItemsQuery {
 	limit?: number;
 	cursor?: string;
@@ -110,7 +113,7 @@ export type SmsMessage = SuccessBody<"/numbers/sms/wait", "get">;
 
 // ── Emails ───────────────────────────────────────────────────────────────
 
-export type EmailAccount = SuccessBody<"/emails/accounts/{email}", "get">["account"];
+export type EmailAccount = Schemas["EmailAccount"];
 export type EmailProvider = EmailAccount["email_provider"];
 export type EmailAccountStatus = EmailAccount["status"];
 export type OAuthProvider = "gmail" | "outlook";
@@ -132,7 +135,7 @@ export interface EmailWaitQuery {
 export type EmailMessage = SuccessBody<"/emails/wait", "get">;
 export type MarkAsReadState = NonNullable<EmailMessage["mark_as_read"]>;
 
-/** `emails.attachments.get` sonucu. */
+/** `emails.getAttachment` sonucu. */
 export interface Attachment {
 	data: Uint8Array;
 	contentType: string | null;
@@ -165,7 +168,7 @@ export type OAuthResultResponse = SuccessBody<"/emails/{email_provider}/oauth/re
 export type CloudflareDomainsResponse = SuccessBody<"/emails/cloudflare/domains", "get">;
 export type CreateCloudflareAccountResponse = SuccessBody<"/emails/cloudflare/accounts", "post">;
 
-export type AuthLink = Omit<SuccessBody<"/emails/auth-links/{id}", "get">, "success" | "uses">;
+export type AuthLink = Schemas["AuthLink"];
 export type AuthLinkStatus = AuthLink["status"];
 export interface CreateAuthLinkRequest {
 	/** Saniye; varsayılan 7 gün, en az 1 saat, en çok 30 gün. */
@@ -202,19 +205,24 @@ export type CaptchaSolution = NonNullable<CaptchaResolveBody["solution"]>;
  * `captchas.resolve` yanıtı; kendi `status` alanını taşır: `solved` (`solution` dolu, ücretlendirilir), `failed`
  * (`error`; ücretsiz) ya da `timeout` (bekleme süresi doldu; ücretsiz). Yalnızca HTTP hatası ve hata zarfı fırlatır.
  */
-export type CaptchaResolveResponse =
-	| (Omit<CaptchaResolveBody, "status" | "solution" | "error"> & { status: "solved"; solution: CaptchaSolution })
-	| (Omit<CaptchaResolveBody, "status" | "solution" | "error"> & { status: "failed"; error: { code: string; message: string } })
-	| (Omit<CaptchaResolveBody, "status" | "solution" | "error"> & { status: "timeout" });
+export type CaptchaResolveResponse = ResolveVariants<CaptchaResolveBody>;
+/** `type` ile ayrışan her yanıt varyantı için `status`'a göre daraltılmış üç hâl; `type` daraltılınca `solution` o tipin çözümüne iner. */
+type ResolveVariants<B> = B extends { solution?: infer S }
+	?
+			| (Omit<B, "status" | "solution" | "error"> & { status: "solved"; solution: NonNullable<S> })
+			| (Omit<B, "status" | "solution" | "error"> & { status: "failed"; error: { code: string; message: string } })
+			| (Omit<B, "status" | "solution" | "error"> & { status: "timeout" })
+	: never;
 export type CaptchaTypesResponse = SuccessBody<"/captchas/types", "get">;
 export type CaptchaTypeInfo = CaptchaTypesResponse["types"][number];
 
 // ── Webhooks ─────────────────────────────────────────────────────────────
 
-export type WebhookEndpoint = SuccessBody<"/webhooks/endpoints/{id}", "get">["endpoint"];
-export type WebhookEndpointWithSecret = SuccessBody<"/webhooks/endpoints", "post">["endpoint"];
-export type WebhookDelivery = SuccessBody<"/webhooks/endpoints/{id}/deliveries", "get">["deliveries"][number];
-export type WebhookDeliveryDetail = SuccessBody<"/webhooks/deliveries/{id}", "get">["delivery"];
+export type WebhookEndpoint = Schemas["WebhookEndpoint"];
+export type WebhookEndpointWithSecret = Schemas["WebhookEndpointWithSecret"];
+export type WebhookDelivery = Schemas["WebhookDelivery"];
+/** Teslim kaydı ve gönderilen olay zarfı; `payload` olay kataloğuna göre `type` ile daralır. */
+export type WebhookDeliveryDetail = Omit<Schemas["WebhookDeliveryDetail"], "payload"> & { payload: WebhookEvent };
 export type WebhookEventTypesResponse = SuccessBody<"/webhooks/event-types", "get">;
 export interface CreateWebhookEndpointRequest {
 	/** `https` adresi (yalnızca localhost için `http`). */
