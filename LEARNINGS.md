@@ -15,8 +15,3 @@ Mevcut `catch (err) { if (err instanceof ChallengeRequestError) ... }` kodların
 ## 2026-10-06 — Domain hatası `settled(ok)`'tan sonra gelir
 Yanıt taşıma düzeyinde tamamlandığı için inspector adapter'ı isteği `settled(ok)` kapatır; kuraldan fırlayan hata ardından `error` (`phase: domain`) olarak bildirilir. Inspector API bu sırayı kabul eder ve isteği `error` gösterir (geç gelen `settled(ok)` mevcut hatayı ezmez, domain hatası da yerleşik outcome'u `error`'a çevirir).
 
-## 2026-10-06 — Guzzle middleware'i enjekte edilen client'a eklenemez
-`new Client(httpClient: ...)` ile verilen Guzzle client'ının handler yığınına dışarıdan middleware itilemez; PHP tarafında inspector event'leri bu yüzden `Transport::send()` içinde üretilir.
-
-## 2026-10-06 — Composer yalnızca kök paketin `repositories` alanını okur
-`inspector-rest/sdk` VCS repository'siyle alındığı için bu SDK'yı kullanan her projenin `composer.json`'ına aynı `repositories` satırı eklenmelidir; aksi halde bağımlılık çözülemez.
