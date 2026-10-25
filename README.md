@@ -74,13 +74,16 @@ await numbers.catalogCountries({ type: "temporary" });
 ```ts
 // Catalog
 await client.numbers.catalogCountries({ type: "temporary" }); // type: temporary | monthly
-await client.numbers.catalogServices({ country: "US" });
+await client.numbers.catalogServices({ country: "US", q: "tele" }); // q: case-insensitive match on name or code
 await client.numbers.catalogOperators({ country: "US" });
 await client.numbers.catalogPrices({ type: "temporary", country: "US", service: "tg" }); // your price
 await client.numbers.catalogAvailable({ country: "US", lineType: "local", areaCode: "415" });
 
 // Rent
 await client.numbers.rent({ type: "temporary", country: "US", service: "tg", maxPrice: 0.5, metadata: { order: "o1" } });
+// For temporary numbers the catalogPrices price is the first price a rental tries, so passing it as maxPrice never fails
+// with max_price_too_low. Without maxPrice the cap is about twice that price; the balance is held up to the cap and only
+// the actual price is charged.
 await client.numbers.rent({ type: "monthly", country: "US", phoneNumber: "+14155550100" });
 
 // Inventory
@@ -155,6 +158,7 @@ switch (result.status) {
 		console.log(result.solution); // e.g. { token: "...", user_agent: "..." }
 		break;
 	case "failed": // not charged
+		// e.g. "invalid_solution": the solver's answer did not match the type's contract
 		console.error(result.error.code, result.error.message);
 		break;
 	case "timeout": // no solution within the wait time; not charged
@@ -312,7 +316,7 @@ Alternatively point `baseUrl` at a local HTTP server.
 | Service | Method | Endpoint |
 |---|---|---|
 | `numbers` | `catalogCountries({ type })` | `GET /numbers/catalog/countries` |
-| | `catalogServices({ country? })` | `GET /numbers/catalog/services` |
+| | `catalogServices({ country?, q? })` | `GET /numbers/catalog/services` |
 | | `catalogOperators({ country })` | `GET /numbers/catalog/operators` |
 | | `catalogPrices({ type, country, service?, lineType? })` | `GET /numbers/catalog/prices` |
 | | `catalogAvailable({ country, lineType?, areaCode?, contains?, mms?, voice? })` | `GET /numbers/catalog/available` |

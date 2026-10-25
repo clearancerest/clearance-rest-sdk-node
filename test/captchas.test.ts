@@ -37,6 +37,14 @@ describe("captchas.resolve", () => {
 		if (out.status === "failed") expect(out.error.code).toBe("captcha_unsolvable");
 	});
 
+	it("çözüm sözleşmeye uymazsa ücretsiz failed ve invalid_solution döner (hata fırlatılmaz)", async () => {
+		const body = { success: true, job_id: "j4", type: "turnstile", mode: null, status: "failed", error: { code: "invalid_solution", message: "the solver returned an incomplete solution" }, waited_ms: 10, price: 0, balance: 10 };
+		server = await startServer(() => ({ body }));
+		const out = await clientFor(server).captchas.resolve({ type: "turnstile", website_url: "https://x.y", website_key: "k" });
+		expect(out.status).toBe("failed");
+		if (out.status === "failed") expect([out.error.code, out.price]).toEqual(["invalid_solution", 0]);
+	});
+
 	it("status: timeout yanıtı olduğu gibi döner (wait_timeout fırlatılmaz)", async () => {
 		const body = { success: true, job_id: "j3", type: "turnstile", mode: null, status: "timeout", waited_ms: 5000, price: 0, balance: 10 };
 		server = await startServer(() => ({ body }));

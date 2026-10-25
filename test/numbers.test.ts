@@ -23,6 +23,9 @@ describe("numbers.catalog*", () => {
 		await client.numbers.catalogServices({ country: "GB" });
 		expect([server.last.path, server.last.query.get("country")]).toEqual(["/numbers/catalog/services", "GB"]);
 
+		await client.numbers.catalogServices({ country: "GB", q: "tele" });
+		expect([server.last.query.get("country"), server.last.query.get("q")]).toEqual(["GB", "tele"]);
+
 		await client.numbers.catalogServices();
 		expect(server.last.query.toString()).toBe("");
 

@@ -56,9 +56,9 @@ export function createNumbers({ transport }: ServiceContext) {
 		catalogCountries: (query: CatalogCountriesQuery, options?: RequestOptions) =>
 			get<CatalogCountriesResponse>("catalog_countries", "/numbers/catalog/countries", { type: query.type }, options),
 
-		/** `temporary` numaralar için hedef servisler. */
+		/** `temporary` numaralar için hedef servisler; `q` adında ya da kodunda geçenleri süzer (büyük-küçük harf duyarsız). */
 		catalogServices: (query: CatalogServicesQuery = {}, options?: RequestOptions) =>
-			get<CatalogServicesResponse>("catalog_services", "/numbers/catalog/services", { country: query.country }, options),
+			get<CatalogServicesResponse>("catalog_services", "/numbers/catalog/services", { country: query.country, q: query.q }, options),
 
 		/** Ülkedeki operatörler. */
 		catalogOperators: (query: CatalogOperatorsQuery, options?: RequestOptions) =>

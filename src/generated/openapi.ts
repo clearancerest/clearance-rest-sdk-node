@@ -25,7 +25,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the target services of temporary numbers */
+        /**
+         * List the target services of temporary numbers
+         * @description `q` narrows the list to services whose name or code contains the text (case-insensitive).
+         */
         get: operations["numbers.catalogServices"];
         put?: never;
         post?: never;
@@ -61,7 +64,7 @@ export interface paths {
         };
         /**
          * Get the price of a number
-         * @description Returns your price (not the supplier cost). Temporary numbers: the price of one rental at the current stock price. Monthly numbers: the monthly price.
+         * @description Returns your price (not the supplier cost). Temporary numbers: the price of one rental, which is also the first price a rental tries (sending it as `max_price` never fails with max_price_too_low). Monthly numbers: the monthly price.
          */
         get: operations["numbers.catalogPrices"];
         put?: never;
@@ -100,7 +103,7 @@ export interface paths {
         put?: never;
         /**
          * Rent a number
-         * @description `temporary`: a short-lived number for receiving one verification SMS (service required); the price is held first and the hold is released when the rental fails. `monthly`: a number you keep for a month at a time; the first month is charged now and renewed every month.
+         * @description `temporary`: a short-lived number for receiving one verification SMS (service required); the price is held first (the cap, `max_price` or about twice the catalog price) and the hold is released when the rental fails; the amount charged is the actual rental price and the rest of the hold is returned. `monthly`: a number you keep for a month at a time; the first month is charged now and renewed every month.
          */
         post: operations["numbers.rent"];
         delete?: never;
@@ -661,7 +664,7 @@ export interface paths {
         put?: never;
         /**
          * Start connecting a mailbox from an authorization link (public)
-         * @description Returns the provider's consent URL. After the consent screen the browser returns to `<links>/<token>/result?status=connected|failed&email_provider=...&email=...&error=<code>`.
+         * @description Returns the provider's consent URL. After the consent screen the browser returns to `<links>/<token>/result?status=connected|failed&email_provider=...&email=...&error=<code>`; `status=connected` carries `warning=subscription_failed` when the mailbox is connected but notifications could not be set up.
          */
         post: operations["emails.startPublicAuthLink"];
         delete?: never;
@@ -1216,7 +1219,7 @@ export interface components {
              * @enum {string}
              */
             line_type?: "local" | "mobile" | "national" | "toll_free";
-            /** @description Highest price in USD you accept; the request fails with 409 when the current price is higher. */
+            /** @description Highest price in USD you accept; the request fails with 409 max_price_too_low when it is below the current catalog price. Temporary numbers: the catalog price is tried first and higher prices only up to this value; without it the limit is about twice the catalog price. */
             max_price?: number;
             metadata?: components["schemas"]["Metadata"];
         };
@@ -2149,6 +2152,8 @@ export interface operations {
             query?: {
                 /** @description Limit the list to services offered in this country. */
                 country?: string;
+                /** @description Only services whose name or code contains this text (case-insensitive). */
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -2974,7 +2979,7 @@ export interface operations {
                              * @description Machine-readable error code (snake_case).
                              * @enum {string}
                              */
-                            code: "validation_error" | "invalid_service_timeout" | "number_required" | "invalid_regex" | "invalid_timestamp";
+                            code: "validation_error" | "invalid_service_timeout" | "number_required" | "invalid_regex";
                             /** @description Human-readable message. */
                             message: string;
                             /** @description Extra context for the error. */
@@ -3515,6 +3520,7 @@ export interface operations {
                         token: string;
                         expires_at: number;
                         qr_payload: string;
+                        apk_url: string;
                     } | string;
                 };
             };
@@ -3565,6 +3571,7 @@ export interface operations {
                         mobile_claim_ticket: string;
                         expires_at: number;
                         ttl_ms: number;
+                        apk_url: string;
                     };
                 };
             };

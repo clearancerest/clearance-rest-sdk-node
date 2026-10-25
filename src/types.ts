@@ -39,6 +39,8 @@ export interface CatalogCountriesQuery {
 export type CatalogCountriesResponse = SuccessBody<"/numbers/catalog/countries", "get">;
 export interface CatalogServicesQuery {
 	country?: string;
+	/** Adında ya da kodunda geçen servisler (büyük-küçük harf duyarsız). */
+	q?: string;
 }
 export type CatalogServicesResponse = SuccessBody<"/numbers/catalog/services", "get">;
 export interface CatalogOperatorsQuery {
@@ -74,7 +76,7 @@ export interface RentNumberRequest {
 	/** Kiralanacak numara (E.164, `monthly`). */
 	phoneNumber?: string;
 	lineType?: LineType;
-	/** Bundan pahalıysa kiralama yapılmaz (`max_price_too_low`). */
+	/** Kabul edilen en yüksek fiyat (USD). Katalog fiyatından düşükse `max_price_too_low`; `temporary` kiralamada katalog fiyatı önce denenir, yüksek fiyatlar yalnızca bu değere kadar; verilmezse tavan katalog fiyatının yaklaşık 2 katıdır. */
 	maxPrice?: number;
 	/** Numaraya yazılan metadata. */
 	metadata?: Record<string, unknown>;
