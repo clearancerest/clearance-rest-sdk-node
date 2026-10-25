@@ -31,7 +31,7 @@ describe("giriş noktası", () => {
 		const client = sdk.createClient({ apiKey: "k" });
 		expect(Object.keys(client).sort()).toEqual(["account", "captchas", "emails", "numbers", "webhooks"]);
 		expect(Object.keys(client.numbers).sort()).toEqual([
-			"catalogAvailable", "catalogCountries", "catalogOperators", "catalogPrices", "catalogServices", "getItem", "iterateItems", "listItems",
+			"catalogAvailable", "catalogCountries", "catalogOperators", "catalogPrices", "catalogServices", "deviceClaim", "deviceClaimTicket", "getItem", "iterateItems", "listItems",
 			"releaseItem", "rent", "resendItem", "updateItemMetadata", "waitForSms",
 		]);
 		expect(Object.keys(client.emails).sort()).toEqual([

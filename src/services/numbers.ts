@@ -11,6 +11,9 @@ import type {
 	CatalogPricesResponse,
 	CatalogServicesQuery,
 	CatalogServicesResponse,
+	DeviceClaimRequest,
+	DeviceClaimResponse,
+	DeviceClaimTicketResponse,
 	MetadataPatch,
 	NumberItem,
 	NumberItemResponse,
@@ -142,6 +145,20 @@ export function createNumbers({ transport }: ServiceContext) {
 		/** `temporary` numara için SMS'i yeniden ister (ücretsiz). */
 		resendItem: (id: string, options?: RequestOptions) =>
 			transport.json<{ success: true }>({ method: "POST", path: `/numbers/items/${seg(id)}/resend`, op: "numbers.resend_item", options }),
+
+		/**
+		 * Cihaz numarası bağlamak için tek kullanımlık (30 sn) QR token'ı üretir (`POST /numbers/device/claim/rest`). Yanıttaki
+		 * `qr_payload` Android uygulamasında taranır; `apk_url` uygulamanın indirme adresidir.
+		 */
+		deviceClaim: (request: DeviceClaimRequest = {}, options?: RequestOptions) =>
+			transport.json<DeviceClaimResponse>({ method: "POST", path: "/numbers/device/claim/rest", body: { label: request.label }, op: "numbers.device_claim", options }),
+
+		/**
+		 * Canlı bağlama oturumu için tek kullanımlık (60 sn) bilet üretir (`POST /numbers/device/claim/ticket`). Tarayıcı
+		 * `/numbers/device/claim/socket?mobile_claim_ticket=` adresine WebSocket açar; API anahtarı tarayıcıya verilmez.
+		 */
+		deviceClaimTicket: (request: DeviceClaimRequest = {}, options?: RequestOptions) =>
+			transport.json<DeviceClaimTicketResponse>({ method: "POST", path: "/numbers/device/claim/ticket", body: { label: request.label }, op: "numbers.device_claim_ticket", options }),
 
 		/**
 		 * Eşleşen en yeni SMS'i bekler (`GET /numbers/sms/wait`). `codeRegex` eşleşmezse `code: null` döner.

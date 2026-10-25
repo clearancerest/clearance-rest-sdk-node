@@ -113,6 +113,14 @@ export interface SmsWaitQuery {
 }
 export type SmsMessage = SuccessBody<"/numbers/sms/wait", "get">;
 
+/** `numbers.deviceClaim` ve `numbers.deviceClaimTicket` parametreleri. */
+export interface DeviceClaimRequest {
+	/** Bağlanan numaraya projede gösterilecek etiket. */
+	label?: string;
+}
+export type DeviceClaimResponse = SuccessBody<"/numbers/device/claim/rest", "post">;
+export type DeviceClaimTicketResponse = SuccessBody<"/numbers/device/claim/ticket", "post">;
+
 // ── Emails ───────────────────────────────────────────────────────────────
 
 export type EmailAccount = Schemas["EmailAccount"];
@@ -290,6 +298,7 @@ export interface WebhookEventMap {
 		text_preview: string;
 		account: EmailAccountRef;
 	};
+	/** Takım bakiyesi takımın düşük bakiye eşiğinin altına indi. Her düşüşte bir kez gelir; bakiye eşiğe ya da üstüne çıkınca yeniden silahlanır. */
 	"balance.low": { team_id: string; balance: number; threshold: number; currency: "USD" };
 	"webhook.test": Record<string, unknown>;
 }

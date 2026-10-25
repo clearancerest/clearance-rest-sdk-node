@@ -205,6 +205,7 @@ export type KnownErrorCode =
 	| "invalid_metadata"
 	| "invalid_if_match"
 	| "invalid_regex"
+	| "number_required"
 	| "invalid_timestamp"
 	| "missing_api_key"
 	| "invalid_api_key"
@@ -239,6 +240,7 @@ export type KnownErrorCode =
 	| "supply_unavailable"
 	| "platform_unavailable"
 	| "upstream_error"
+	| "price_unavailable"
 	| "wait_timeout"
 	| "internal_error"
 	| (string & {});

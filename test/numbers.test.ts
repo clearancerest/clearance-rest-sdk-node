@@ -80,6 +80,27 @@ describe("numbers.rent / release / resend", () => {
 	});
 });
 
+describe("numbers.deviceClaim*", () => {
+	beforeEach(async () => {
+		server = await startServer((req) => {
+			if (req.path === "/numbers/device/claim/rest") return { body: { success: true, token: "tok", expires_at: 1, qr_payload: "clearance-rest-numbers://claim?token=tok", apk_url: "https://api.example.test/numbers/device/download_apk" } };
+			return { body: { success: true, mobile_claim_ticket: "tkt", expires_at: 1, ttl_ms: 60000, apk_url: "https://api.example.test/numbers/device/download_apk" } };
+		});
+	});
+
+	it("deviceClaim ve deviceClaimTicket etiketi gövdede gönderir; apk_url yanıtta döner", async () => {
+		const client = clientFor(server);
+		const claim = await client.numbers.deviceClaim({ label: "office" });
+		expect([server.last.method, server.last.path, server.last.json]).toEqual(["POST", "/numbers/device/claim/rest", { label: "office" }]);
+		expect(claim.token).toBe("tok");
+		expect(claim.apk_url).toContain("download_apk");
+		const ticket = await client.numbers.deviceClaimTicket();
+		expect([server.last.method, server.last.path]).toEqual(["POST", "/numbers/device/claim/ticket"]);
+		expect(ticket.mobile_claim_ticket).toBe("tkt");
+		expect(ticket.apk_url).toContain("download_apk");
+	});
+});
+
 describe("numbers items", () => {
 	it("list sorgu parametrelerini (dizi, metadata süzgeçleri) eşler", async () => {
 		server = await startServer(() => ({ body: { success: true, items: [], next_cursor: null } }));
