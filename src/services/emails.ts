@@ -152,7 +152,6 @@ export function createEmails({ transport }: ServiceContext) {
 					expires_in: request.expiresIn,
 					max_uses: request.maxUses,
 					providers: request.providers,
-					locale: request.locale,
 					return_url: request.returnUrl,
 					metadata: request.metadata,
 					branding: request.branding,

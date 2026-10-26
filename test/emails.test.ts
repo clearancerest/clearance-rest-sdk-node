@@ -150,9 +150,9 @@ describe("emails oauth / cloudflare / auth links", () => {
 			return { body: { success: true, ...link(req.path.split("/").pop() as string) } };
 		});
 		const client = clientFor(server);
-		await client.emails.createAuthLink({ expiresIn: 3600, maxUses: 0, providers: ["gmail"], locale: "tr", branding: { name: "Acme" }, metadata: { k: "v" } });
+		await client.emails.createAuthLink({ expiresIn: 3600, maxUses: 0, providers: ["gmail"], branding: { name: "Acme" }, metadata: { k: "v" } });
 		expect([server.last.method, server.last.path]).toEqual(["POST", "/emails/auth-links"]);
-		expect(server.last.json).toEqual({ expires_in: 3600, max_uses: 0, providers: ["gmail"], locale: "tr", branding: { name: "Acme" }, metadata: { k: "v" } });
+		expect(server.last.json).toEqual({ expires_in: 3600, max_uses: 0, providers: ["gmail"], branding: { name: "Acme" }, metadata: { k: "v" } });
 
 		await client.emails.createAuthLink();
 		expect(server.last.json).toEqual({});

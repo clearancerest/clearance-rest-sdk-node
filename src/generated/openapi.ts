@@ -721,8 +721,6 @@ export interface components {
             max_uses: number;
             use_count: number;
             providers: ("gmail" | "outlook")[];
-            /** @enum {string} */
-            locale: "en" | "tr";
             return_url: string | null;
             branding: components["schemas"]["AuthLinkBranding"];
             metadata: components["schemas"]["Metadata"];
@@ -851,12 +849,6 @@ export interface components {
             max_uses: number;
             /** @description Providers offered on the link page (default: gmail and outlook). */
             providers?: ("gmail" | "outlook")[];
-            /**
-             * @description Language of the link page.
-             * @default en
-             * @enum {string}
-             */
-            locale: "en" | "tr";
             /** @description Where the link page sends the user afterwards; its origin must be in the project's allowed return origins. */
             return_url?: string;
             /** @description Written to the metadata of every mailbox connected with the link. */
@@ -3777,8 +3769,6 @@ export interface operations {
                         max_uses: number;
                         use_count: number;
                         providers: ("gmail" | "outlook")[];
-                        /** @enum {string} */
-                        locale: "en" | "tr";
                         return_url: string | null;
                         branding: components["schemas"]["AuthLinkBranding"];
                         metadata: components["schemas"]["Metadata"];
@@ -3850,8 +3840,6 @@ export interface operations {
                         max_uses: number;
                         use_count: number;
                         providers: ("gmail" | "outlook")[];
-                        /** @enum {string} */
-                        locale: "en" | "tr";
                         return_url: string | null;
                         branding: components["schemas"]["AuthLinkBranding"];
                         metadata: components["schemas"]["Metadata"];
@@ -3924,8 +3912,6 @@ export interface operations {
                         max_uses: number;
                         use_count: number;
                         providers: ("gmail" | "outlook")[];
-                        /** @enum {string} */
-                        locale: "en" | "tr";
                         return_url: string | null;
                         branding: components["schemas"]["AuthLinkBranding"];
                         metadata: components["schemas"]["Metadata"];

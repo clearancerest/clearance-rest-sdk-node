@@ -186,7 +186,6 @@ export interface CreateAuthLinkRequest {
 	/** Bağlanabilecek posta kutusu sayısı; varsayılan 1, `0` = sınırsız. */
 	maxUses?: number;
 	providers?: OAuthProvider[];
-	locale?: "en" | "tr";
 	returnUrl?: string;
 	/** Bağlanan her posta kutusunun metadata'sına yazılır. */
 	metadata?: Record<string, unknown>;
