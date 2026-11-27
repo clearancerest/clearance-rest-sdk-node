@@ -1,6 +1,6 @@
 {
 	"name": "@clearance-rest/sdk",
-	"version": "0.0.0",
+	"version": "0.0.1",
 	"description": "Node SDK for clearance.rest: phone numbers, emails, captcha solving and webhooks.",
 	"type": "module",
 	"main": "./dist/cjs/index.js",

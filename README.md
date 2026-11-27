@@ -8,9 +8,21 @@ TypeScript client for [clearance.rest](https://clearance.rest): phone numbers fo
 - Typed errors per API error code.
 - Optional request inspector.
 
+## Installation
+
+The package is not on the npm registry yet. Install it from its Git repository with a GitHub token that can read it:
+
 ```bash
-npm install @clearance-rest/sdk
+npm install git+https://<token>@github.com/clearancerest/clearance-rest-sdk-node.git
 ```
+
+The package name is `@clearance-rest/sdk`; it is added to `dependencies` under that name and imported with it:
+
+```ts
+import { createClient } from "@clearance-rest/sdk";
+```
+
+Installing builds `dist/` through the package's `prepare` script.
 
 ## Quick start
 
