@@ -6,7 +6,7 @@ import type { TestServer } from "./helpers.js";
 let server: TestServer;
 beforeEach(async () => {
 	server = await startServer((req) => {
-		if (req.path === "/account/balance") return { body: { success: true, balance: 1, held: 0, currency: "USD", project: { spent_today: 0, spent_this_month: 0, daily_limit: null, monthly_limit: null }, mcp_token: null } };
+		if (req.path === "/account/balance") return { body: { success: true, balance: 1, held: 0, currency: "USD", project: { spent_today: 0, spent_this_week: 0, spent_this_month: 0, daily_limit: null, weekly_limit: null, monthly_limit: null }, mcp_token: null } };
 		if (req.path === "/numbers/sms/wait") return { body: { success: true, code: "1", from: "a", to: "b", body: "c", message_id: "m", received_at: "t" } };
 		return { body: { success: true } };
 	});
@@ -107,5 +107,6 @@ describe("createClient", () => {
 		const out = await clientFor(server).account.balance();
 		expect(out.balance).toBe(1);
 		expect(out.project.daily_limit).toBeNull();
+		expect(out.project.weekly_limit).toBeNull();
 	});
 });

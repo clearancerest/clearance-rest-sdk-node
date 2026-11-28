@@ -493,7 +493,7 @@ export interface paths {
         put?: never;
         /**
          * Solve a captcha
-         * @description Solves a captcha and waits for the result. The body is `type` plus the fields of that type (see `GET /captchas/types`); unknown fields are rejected. Only a solved captcha is charged; the amount is held up front. Add `mode: 'browser'` (hcaptcha) to solve in a real browser; it fails with 503 `provider_unavailable` when no browser worker is connected.
+         * @description Solves a captcha and waits for the result. The body is `type` plus the fields of that type (see `GET /captchas/types`); unknown fields are rejected. Only a solved captcha is charged. The price of a solve depends on its actual cost and stays within the min–max range of the type (see `GET /captchas/types`); the maximum is held up front and the difference is released. When no solver can take the request within that range the request fails with 503 `price_limit_exceeded` and nothing is charged. Add `mode: 'browser'` (hcaptcha) to solve in a real browser; it fails with 503 `provider_unavailable` when no browser worker is connected.
          */
         post: operations["captchas.resolve"];
         delete?: never;
@@ -511,7 +511,7 @@ export interface paths {
         };
         /**
          * List captcha types
-         * @description Supported captcha types with their fields, the fields of the solution and the price of 1000 solved captchas.
+         * @description Supported captcha types with their fields, the fields of the solution and the price range of 1000 solved captchas.
          */
         get: operations["captchas.types"];
         put?: never;
@@ -694,7 +694,7 @@ export interface paths {
         };
         /**
          * Get the balance
-         * @description Team balance plus the project's spend today and this month (UTC) and its spend limits.
+         * @description Team balance plus the project's spend today, this week and this month (UTC) and its spend limits.
          */
         get: operations["account.balance"];
         put?: never;
@@ -762,6 +762,13 @@ export interface components {
          * @enum {string}
          */
         CaptchaMode: "browser";
+        /** @description Price range of a solved captcha. Each solve is charged by its actual cost, never below min_per_1000 / 1000 and never above max_per_1000 / 1000. */
+        CaptchaPriceRange: {
+            /** @description Lowest price of 1000 solved captchas in USD. */
+            min_per_1000: number;
+            /** @description Highest price of 1000 solved captchas in USD. A request holds max_per_1000 / 1000 of the balance until it finishes. */
+            max_per_1000: number;
+        };
         /**
          * @description Captcha type.
          * @enum {string}
@@ -786,8 +793,8 @@ export interface components {
             solution_fields: string[];
             /** @description Values of `mode` this type accepts. */
             modes: components["schemas"]["CaptchaMode"][];
-            /** @description Price of 1000 solved captchas in USD; null when the type is not priced yet. */
-            price_per_1000: number | null;
+            /** @description Price range of the type; null when the type is not priced yet. */
+            price: components["schemas"]["CaptchaPriceRange"] | null;
         };
         /** @description Your price for a number type, country and service. */
         CatalogPrice: {
@@ -1080,7 +1087,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1129,7 +1136,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1180,7 +1187,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1231,7 +1238,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1284,7 +1291,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1337,7 +1344,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1388,7 +1395,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1440,7 +1447,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1501,7 +1508,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1548,7 +1555,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1613,7 +1620,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1672,7 +1679,7 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
@@ -1731,19 +1738,23 @@ export interface components {
             };
             /** @description Milliseconds spent on the request. */
             waited_ms: number;
-            /** @description Amount charged for this request in USD (0 unless the captcha was solved). */
+            /** @description Final charge in USD for this request, based on the actual solve cost and clamped to the type's per-solve min–max; 0 unless solved. */
             price: number;
             /** @description Available team balance after the request in USD. */
             balance: number;
         };
-        /** @description Spend in USD today and this month (UTC) with the configured limits. */
+        /** @description Spend in USD today, this week (from Monday) and this month (UTC) with the configured limits. */
         SpendSummary: {
             /** @description Amount in USD. */
             spent_today: number;
+            /** @description Spend since Monday 00:00 UTC. */
+            spent_this_week: number;
             /** @description Amount in USD. */
             spent_this_month: number;
             /** @description null when no daily limit is set. */
             daily_limit: number | null;
+            /** @description null when no weekly limit is set. */
+            weekly_limit: number | null;
             /** @description null when no monthly limit is set. */
             monthly_limit: number | null;
         };
@@ -3957,7 +3968,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Maximum time to wait in milliseconds (positive integer). Without it the request waits at most 10 minutes. When the time is up the response has status 'timeout'. */
+                /** @description Maximum time to wait in milliseconds (integer, at least 10000). Without it the request waits at most 10 minutes. When the time is up the response has status 'timeout'. */
                 "X-Service-Timeout"?: number;
             };
             path?: never;
@@ -4117,7 +4128,7 @@ export interface operations {
                              * @description Machine-readable error code (snake_case).
                              * @enum {string}
                              */
-                            code: "provider_unavailable";
+                            code: "provider_unavailable" | "price_limit_exceeded";
                             /** @description Human-readable message. */
                             message: string;
                             /** @description Extra context for the error. */

@@ -10,6 +10,7 @@ import {
 	NetworkError,
 	NotFoundError,
 	PreconditionFailedError,
+	PriceLimitExceededError,
 	ProviderUnavailableError,
 	RateLimitError,
 	RequestAbortedError,
@@ -44,6 +45,7 @@ const cases: Array<[number, string, new (...args: never[]) => ApiError]> = [
 	[502, "upstream_error", ServerError],
 	[503, "supply_unavailable", ProviderUnavailableError],
 	[503, "provider_unavailable", ProviderUnavailableError],
+	[503, "price_limit_exceeded", PriceLimitExceededError],
 	[503, "platform_unavailable", ServerError],
 ];
 

@@ -20,7 +20,7 @@ describe("giriş noktası", () => {
 			"verifyWebhookSignature", "constructWebhookEvent", "signWebhookPayload",
 			"ClearanceRestError", "ConfigurationError", "NetworkError", "RequestTimeoutError", "RequestAbortedError", "WebhookSignatureError",
 			"ApiError", "ValidationError", "AuthenticationError", "InsufficientBalanceError", "SpendLimitExceededError", "PermissionError",
-			"NotFoundError", "ConflictError", "PreconditionFailedError", "RateLimitError", "ProviderUnavailableError", "ServerError", "WaitTimeoutError",
+			"NotFoundError", "ConflictError", "PreconditionFailedError", "RateLimitError", "ProviderUnavailableError", "PriceLimitExceededError", "ServerError", "WaitTimeoutError",
 		]) {
 			expect(name in sdk, name).toBe(true);
 		}

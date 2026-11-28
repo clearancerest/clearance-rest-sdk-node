@@ -18,6 +18,7 @@
 //      ├─ PreconditionFailedError        metadata_version_mismatch (412): `ifMatch` sürümü eski
 //      ├─ RateLimitError                 429
 //      ├─ ProviderUnavailableError       provider_unavailable, supply_unavailable (503)
+//      ├─ PriceLimitExceededError        price_limit_exceeded (503)
 //      ├─ ServerError                    diğer 5xx
 //      └─ WaitTimeoutError               wait_timeout: bekleme süresi doldu
 
@@ -130,6 +131,9 @@ export class RateLimitError extends ApiError {}
 /** Şu an isteği karşılayabilecek bir çözücü / tedarikçi yok (ör. `mode: "browser"` için bağlı worker yok); kısa süre sonra yeniden denenebilir. */
 export class ProviderUnavailableError extends ApiError {}
 
+/** Hiçbir çözücü isteği tipin yayınlanan fiyat aralığında karşılayamıyor (`price_limit_exceeded`); hiçbir şey ücretlendirilmedi. Aynı istek kısa sürede başarılı olmayabilir. */
+export class PriceLimitExceededError extends ApiError {}
+
 export class ServerError extends ApiError {}
 
 /**
@@ -181,6 +185,8 @@ export function errorFromResponse(status: number, body: unknown, requestId?: str
 		case "provider_unavailable":
 		case "supply_unavailable":
 			return new ProviderUnavailableError(message, init);
+		case "price_limit_exceeded":
+			return new PriceLimitExceededError(message, init);
 		default:
 	}
 
@@ -238,6 +244,7 @@ export type KnownErrorCode =
 	| "unsupported_request"
 	| "provider_unavailable"
 	| "supply_unavailable"
+	| "price_limit_exceeded"
 	| "platform_unavailable"
 	| "upstream_error"
 	| "price_unavailable"

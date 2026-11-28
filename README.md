@@ -186,13 +186,18 @@ switch (result.status) {
 // Solve hCaptcha in a real browser
 await client.captchas.resolve({ type: "hcaptcha", website_url: "...", website_key: "...", mode: "browser" });
 
-// Supported types, their fields, solution fields and the price of 1000 solutions
-await client.captchas.types();
+// Supported types, their fields, solution fields and the price range of 1000 solutions
+const { types } = await client.captchas.types();
+// types[0].price: { min_per_1000: 2.4, max_per_1000: 3 }, or null while the type has no price
 ```
 
 The response is typed by captcha type: after `result.type === "image_to_text" && result.status === "solved"`, `result.solution.text` is a `string`; for `turnstile` it is `result.solution.token`.
 
 The request body is `type`, the type-specific fields (named exactly as in the API: `website_url`, `website_key`, `proxy`, ...) and the optional `mode`. It is a closed, typed union: unknown fields are rejected with `ValidationError`, and TypeScript rejects them at compile time. `resolve` returns the response, which carries its own `status` (`solved`, `failed` or `timeout`); only HTTP errors and error envelopes throw. `mode: "browser"` throws `ProviderUnavailableError` when no browser worker is connected.
+
+**Pricing.** Each type has a price range (`price.min_per_1000` to `price.max_per_1000`, USD per 1000 solutions). When a request is accepted, the upper price of one solution is held from the balance; a balance below it throws `InsufficientBalanceError` and `details.required` is the held amount. When the captcha is solved, the final charge (`result.price`) follows the actual cost of that solve, within the range of the type, and the rest of the hold is released. `failed` and `timeout` results have a `price` of `0`. If no solver can take the request within the range, the call throws `PriceLimitExceededError` and nothing is charged.
+
+**Minimum timeout.** `captchas.resolve` needs a `timeout` of at least `10_000` ms (the client `timeout` option applies when the call has none). A shorter value throws `ValidationError` with `code: "invalid_service_timeout"` and `details.min_ms`.
 
 ## Webhooks
 
@@ -243,7 +248,7 @@ return new Response(null, { status: 200 }); // any 2xx acknowledges the delivery
 
 ```ts
 const balance = await client.account.balance();
-// balance, held, currency, project: { spent_today, spent_this_month, daily_limit, monthly_limit }
+// balance, held, currency, project: { spent_today, spent_this_week, spent_this_month, daily_limit, weekly_limit, monthly_limit }
 ```
 
 ## Errors
@@ -263,6 +268,7 @@ Everything the SDK throws extends `ClearanceRestError` and carries `code`, `stat
 | `PreconditionFailedError` | `metadata_version_mismatch` (412): `ifMatch` is stale; `currentVersion`. |
 | `RateLimitError` | HTTP 429. |
 | `ProviderUnavailableError` | `provider_unavailable`, `supply_unavailable` (503): nothing can serve the request right now; retry shortly. |
+| `PriceLimitExceededError` | `price_limit_exceeded` (503): no solver can take the captcha within the published price range of its type; nothing was charged. |
 | `ServerError` | Other HTTP 5xx, for example `upstream_error`. |
 | `WaitTimeoutError` | `wait_timeout`: nothing matched within the wait time. |
 | `NetworkError` | The request did not reach the API. |

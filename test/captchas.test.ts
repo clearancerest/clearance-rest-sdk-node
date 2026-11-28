@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { InsufficientBalanceError, ProviderUnavailableError, ValidationError, WaitTimeoutError } from "../src/index.js";
+import { InsufficientBalanceError, PriceLimitExceededError, ProviderUnavailableError, ValidationError, WaitTimeoutError } from "../src/index.js";
 import { clientFor, errorBody, startServer } from "./helpers.js";
 import type { TestServer } from "./helpers.js";
 
@@ -59,18 +59,29 @@ describe("captchas.resolve", () => {
 		await expect(clientFor(server).captchas.resolve({ type: "turnstile", website_url: "u", website_key: "k" })).rejects.toBeInstanceOf(WaitTimeoutError);
 	});
 
-	it("400 validation_error → ValidationError (issues), 402 ve 503 tipli hatalar", async () => {
+	it("400 validation_error → ValidationError (issues), 402, 503 ve en kısa süre sınırı tipli hatalar", async () => {
 		server = await startServer((req) => {
 			const type = (req.json as { type: string }).type;
 			if (type === "recaptcha_v2") return { status: 400, body: errorBody("validation_error", "bad", { issues: [{ path: ["website_key"], message: "Required", code: "invalid_type" }] }) };
-			if (type === "turnstile") return { status: 402, body: errorBody("insufficient_balance") };
+			if (type === "turnstile") return { status: 402, body: errorBody("insufficient_balance", "balance too low", { balance: 0.001, required: 0.003 }) };
+			if (type === "funcaptcha") return { status: 503, body: errorBody("price_limit_exceeded") };
+			if (type === "datadome") return { status: 400, body: errorBody("invalid_service_timeout", "too short", { min_ms: 10000 }) };
 			return { status: 503, body: errorBody("provider_unavailable") };
 		});
 		const client = clientFor(server);
 		const validation = await client.captchas.resolve({ type: "recaptcha_v2", website_url: "u" } as never).catch((e: unknown) => e);
 		expect(validation).toBeInstanceOf(ValidationError);
 		expect((validation as ValidationError).issues[0]?.path).toEqual(["website_key"]);
-		await expect(client.captchas.resolve({ type: "turnstile", website_url: "u", website_key: "k" })).rejects.toBeInstanceOf(InsufficientBalanceError);
+		const insufficient = await client.captchas.resolve({ type: "turnstile", website_url: "u", website_key: "k" }).catch((e: unknown) => e);
+		expect(insufficient).toBeInstanceOf(InsufficientBalanceError);
+		expect((insufficient as InsufficientBalanceError).details?.required).toBe(0.003);
+		const priceLimit = await client.captchas.resolve({ type: "funcaptcha", website_url: "u", website_key: "k" }).catch((e: unknown) => e);
+		expect(priceLimit).toBeInstanceOf(PriceLimitExceededError);
+		expect((priceLimit as PriceLimitExceededError).status).toBe(503);
+		const tooShort = await client.captchas.resolve({ type: "datadome", website_url: "u", captcha_url: "c", user_agent: "ua", proxy: "http://h:1" }, { timeout: 5000 }).catch((e: unknown) => e);
+		expect(tooShort).toBeInstanceOf(ValidationError);
+		expect((tooShort as ValidationError).code).toBe("invalid_service_timeout");
+		expect((tooShort as ValidationError).details).toEqual({ min_ms: 10000 });
 		const unavailable = await client.captchas.resolve({ type: "hcaptcha", website_url: "u", website_key: "k", mode: "browser" }).catch((e: unknown) => e);
 		expect(unavailable).toBeInstanceOf(ProviderUnavailableError);
 		expect((unavailable as ProviderUnavailableError).status).toBe(503);
@@ -79,10 +90,12 @@ describe("captchas.resolve", () => {
 
 describe("captchas.types", () => {
 	it("GET /captchas/types", async () => {
-		server = await startServer(() => ({ body: { success: true, types: [{ type: "hcaptcha", description: "d", fields: [], solution_fields: ["token"], modes: ["browser"], price_per_1000: 3 }] } }));
+		server = await startServer(() => ({ body: { success: true, types: [{ type: "hcaptcha", description: "d", fields: [], solution_fields: ["token"], modes: ["browser"], price: { min_per_1000: 2.4, max_per_1000: 3 } }, { type: "datadome", description: "d", fields: [], solution_fields: ["cookies"], modes: [], price: null }] } }));
 		const out = await clientFor(server).captchas.types();
 		expect([server.last.method, server.last.path]).toEqual(["GET", "/captchas/types"]);
 		expect(server.last.headers["x-service-timeout"]).toBeUndefined();
 		expect(out.types[0]?.modes).toEqual(["browser"]);
+		expect(out.types[0]?.price).toEqual({ min_per_1000: 2.4, max_per_1000: 3 });
+		expect(out.types[1]?.price).toBeNull();
 	});
 });
