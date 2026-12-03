@@ -1,7 +1,8 @@
 # clearance-rest-sdk-node
 
-**Durum:** Geliştirme aşamasında  
-**Tür:** Bağımsız kütüphane / ürün
+**Durum:** Yayında  
+**Tür:** Bağımsız kütüphane / ürün  
+**Yayın:** npm (`@clearance-rest/sdk`)
 
 clearance.rest için Node SDK'sı (npm paketi `@clearance-rest/sdk`, TypeScript strict). axios tabanlıdır ve tek mantıkla her çalışma zamanında çalışır (Node ≥ 20, Cloudflare Workers, tarayıcı). PHP SDK'sı (`clearance-rest-sdk-php`) ile aynı REST yüzeyini, aynı metod adlarını (camelCase, path'ten türetilmiş), aynı seçenekleri (`apiKey`, `baseUrl`, `headers`, `timeout`, `requestTimeout`, `graceMs`, `inspector`, `labels`) ve aynı hata sınıflarını sunar; iki SDK her zaman eşit kapsamda kalır. Müşteriye yönelik kullanım dokümanı: `README.md`.
 
@@ -23,4 +24,10 @@ clearance.rest için Node SDK'sı (npm paketi `@clearance-rest/sdk`, TypeScript 
 
 - Yeni uç, parametre ya da yanıt alanı eklenince API belgesi yenilenir, `npm run generate:types` çalıştırılır ve `src/services/*` ile README güncellenir.
 - SDK'nın dışa açık yüzeyi değişirse `clearance-rest-sdk-php` aynı metod adları ve davranışla güncellenir; tüketicileri `updeps graph` ile bulunur.
-- `package.json` yayınlanacak pakettir: token'lı ya da özel git URL'si içermez. Sürüm `0.0.1`; paket henüz npm'de yayında değildir, token'lı git URL'siyle git bağımlılığı olarak kurulur (`README.md` "Installation").
+- `package.json` yayınlanacak pakettir: token'lı ya da özel git URL'si içermez. Paket npm'den kurulur (`npm install @clearance-rest/sdk`; aşağıda "Yayın").
+
+## Yayın
+
+- Paket npm'de yayındadır; sürümler semver'e göre artırılır, her sürüm `CHANGELOG.md`'ye yazılır. Kırıcı değişiklik yeni bir major sürümle çıkar.
+- Yayın `.github/workflows/publish.yml` ile yapılır (yalnızca elle: `gh workflow run publish.yml --ref main`): `package.json`'daki sürüm npm'de yoksa test + build + `npm publish`, ardından `v<sürüm>` tag'i ve GitHub Release. Kimlik doğrulama npm trusted publishing'dir (OIDC; token secret'ı yok); güvenilen yayıncı npm'de bu repo ve `publish.yml` ile tanımlıdır.
+- Akış: `version` artırılır, `CHANGELOG.md`'ye girdi eklenir, commit + push, iş akışı çalıştırılır, `npm view <paket> version` ile doğrulanır. Projenin `/deploy` skill'i bunu yapar.

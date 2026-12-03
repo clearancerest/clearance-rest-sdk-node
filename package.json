@@ -34,6 +34,14 @@
 	],
 	"author": "Yakup Yigit <mail@yakupyigit.com>",
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/clearancerest/clearance-rest-sdk-node.git"
+	},
+	"homepage": "https://docs.clearance.rest",
+	"publishConfig": {
+		"access": "public"
+	},
 	"engines": {
 		"node": ">=20"
 	},
