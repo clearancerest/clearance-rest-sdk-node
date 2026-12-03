@@ -28,6 +28,7 @@ clearance.rest için Node SDK'sı (npm paketi `@clearance-rest/sdk`, TypeScript 
 
 ## Yayın
 
-- Paket npm'de yayındadır; sürümler semver'e göre artırılır, her sürüm `CHANGELOG.md`'ye yazılır. Kırıcı değişiklik yeni bir major sürümle çıkar.
+- Paket npm'de yayınlanır; sürümler semver'e göre artırılır, her sürüm `CHANGELOG.md`'ye yazılır. Kırıcı değişiklik yeni bir major sürümle çıkar.
+- İlk sürüm (0.0.1) npm'de henüz yok: güvenilen yayıncı yalnızca registry'deki pakete tanımlanabildiği için kullanıcının npm oturumuyla yerelde yayınlanır, ardından `npm trust github` ile güvenilen yayıncı eklenir (komutlar workspace'in `/deploy` skill'inde, "İlk kurulumda bir kez").
 - Yayın `.github/workflows/publish.yml` ile yapılır (yalnızca elle: `gh workflow run publish.yml --ref main`): `package.json`'daki sürüm npm'de yoksa test + build + `npm publish`, ardından `v<sürüm>` tag'i ve GitHub Release. Kimlik doğrulama npm trusted publishing'dir (OIDC; token secret'ı yok); güvenilen yayıncı npm'de bu repo ve `publish.yml` ile tanımlıdır.
 - Akış: `version` artırılır, `CHANGELOG.md`'ye girdi eklenir, commit + push, iş akışı çalıştırılır, `npm view <paket> version` ile doğrulanır. Projenin `/deploy` skill'i bunu yapar.
