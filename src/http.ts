@@ -160,7 +160,9 @@ export function createTransport(config: TransportConfig): Transport {
 		const request: AxiosRequestConfig = {
 			url,
 			method,
-			headers: headers as RawAxiosRequestHeaders,
+			// Gövdesiz isteklerde axios `Content-Type: application/x-www-form-urlencoded` ekler; API bu türü 415 ile
+			// reddeder. `false` başlığın hiç gönderilmemesini sağlar.
+			headers: (data === undefined ? { ...headers, "Content-Type": false } : headers) as RawAxiosRequestHeaders,
 			data,
 			timeout: deadlineMs,
 			signal: options.signal,

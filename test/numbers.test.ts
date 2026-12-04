@@ -77,6 +77,8 @@ describe("numbers.rent / release / resend", () => {
 		await client.numbers.resendItem("n1");
 		expect([server.last.method, server.last.path]).toEqual(["POST", "/numbers/items/n1/resend"]);
 		expect(server.last.rawBody).toBe("");
+		// Gövdesiz POST `Content-Type` göndermez (axios aksi hâlde form-urlencoded ekler, API 415 döner).
+		expect(server.last.headers["content-type"]).toBeUndefined();
 	});
 });
 
