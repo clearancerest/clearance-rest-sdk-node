@@ -109,6 +109,10 @@ await client.numbers.resendItem(id);
 // Wait for an SMS
 const sms = await client.numbers.waitForSms({ number: "+14155550100", sender: "Service", timestamp: new Date(), matchRegex: "code", codeRegex: "(\\d{6})" });
 
+// Device numbers: mark the SMS as read on the phone; `mark_as_read` in the response tells whether it was scheduled.
+const read = await client.numbers.waitForSms({ number: "+905321112233", codeRegex: "(\\d{6})", markAsRead: true });
+console.log(read.code, read.mark_as_read);
+
 // Connect a device number: a single-use QR token (30 s) for the Android app, or a ticket (60 s) for the live claim
 // socket. Both return apk_url, the download address of the app.
 const claim = await client.numbers.deviceClaim({ label: "office phone" });
@@ -344,7 +348,7 @@ Alternatively point `baseUrl` at a local HTTP server.
 | | `updateItemMetadata(id, metadata, { ifMatch? })` | `PATCH /numbers/items/{id}` |
 | | `releaseItem(id)` | `POST /numbers/items/{id}/release` |
 | | `resendItem(id)` | `POST /numbers/items/{id}/resend` |
-| | `waitForSms({ number, sender?, timestamp?, matchRegex?, codeRegex? }, { timeout? })` | `GET /numbers/sms/wait` |
+| | `waitForSms({ number, sender?, timestamp?, matchRegex?, codeRegex?, markAsRead? }, { timeout? })` | `GET /numbers/sms/wait` |
 | | `deviceClaim({ label? })` | `POST /numbers/device/claim/rest` |
 | | `deviceClaimTicket({ label? })` | `POST /numbers/device/claim/ticket` |
 | `emails` | `wait({ emailAccount?, emailSender?, timestamp?, matchRegex?, codeRegex?, markAsRead? }, { timeout? })` | `GET /emails/wait` |

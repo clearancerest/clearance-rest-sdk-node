@@ -193,6 +193,15 @@ describe("numbers.waitForSms", () => {
 		expect(out.code).toBe("123456");
 	});
 
+	it("mark_as_read'i gönderir ve yanıttaki durumu döner", async () => {
+		server = await startServer(() => ({
+			body: { success: true, code: null, from: "Svc", to: "+1555", body: "hi", message_id: "m1", received_at: "2026-10-25T10:00:00.000Z", mark_as_read: "scheduled" },
+		}));
+		const out = await clientFor(server).numbers.waitForSms({ number: "+1555", markAsRead: true });
+		expect(server.last.query.get("mark_as_read")).toBe("true");
+		expect(out.mark_as_read).toBe("scheduled");
+	});
+
 	it("HTTP 200 + wait_timeout → WaitTimeoutError", async () => {
 		server = await startServer(() => ({ body: errorBody("wait_timeout", "No SMS arrived in time") }));
 		const error = await clientFor(server).numbers.waitForSms({ number: "+1555" }, { timeout: 1000 }).catch((e: unknown) => e);

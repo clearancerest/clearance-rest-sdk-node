@@ -174,6 +174,7 @@ export function createNumbers({ transport }: ServiceContext) {
 					timestamp: toQueryValue(query.timestamp),
 					match_regex: query.matchRegex,
 					code_regex: query.codeRegex,
+					mark_as_read: toQueryValue(query.markAsRead),
 				},
 				op: "numbers.wait_for_sms",
 				wait: true,

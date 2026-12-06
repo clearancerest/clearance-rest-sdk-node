@@ -110,8 +110,11 @@ export interface SmsWaitQuery {
 	matchRegex?: string;
 	/** Gövdeden kod çıkarır (ilk yakalama grubu, yoksa tüm eşleşme) → `code`; eşleşme yoksa `code: null`. */
 	codeRegex?: string;
+	/** `true` ise istek beklerken gelen SMS telefonda okundu işaretlenir (yalnızca cihaz numaraları; varsayılan `false`). */
+	markAsRead?: boolean;
 }
 export type SmsMessage = SuccessBody<"/numbers/sms/wait", "get">;
+export type SmsMarkAsReadState = NonNullable<SmsMessage["mark_as_read"]>;
 
 /** `numbers.deviceClaim` ve `numbers.deviceClaimTicket` parametreleri. */
 export interface DeviceClaimRequest {

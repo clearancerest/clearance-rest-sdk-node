@@ -1005,6 +1005,8 @@ export interface components {
                 verified_at: string | null;
                 last_seen_at: string | null;
                 online: boolean;
+                /** @description Whether the device app has the notification access needed for mark_as_read. */
+                mark_as_read_authorized: boolean;
             } | null;
             metadata: components["schemas"]["Metadata"] | null;
             /** @description Increases on every change; use it in If-Match. */
@@ -2748,6 +2750,8 @@ export interface operations {
                 match_regex?: string;
                 /** @description Extract a code from the body (the first capture group, otherwise the whole match). */
                 code_regex?: string;
+                /** @description Mark the SMS as read on the phone (device numbers only; the device app needs notification access). Only an SMS that arrives while the request waits can be marked. The response tells whether it was scheduled. */
+                mark_as_read?: boolean;
             };
             header?: {
                 /** @description Maximum time to wait in milliseconds (positive integer). Without it the request waits at most 5 minutes; a larger value is capped at 5 minutes. */
@@ -2774,6 +2778,11 @@ export interface operations {
                         message_id: string;
                         /** @description UTC timestamp (ISO 8601). */
                         received_at: string;
+                        /**
+                         * @description Present only when mark_as_read=true was requested. scheduled: the device was told to mark the SMS as read; not_authorized: the device app has no notification access; unsupported: not a device number; already_received: the SMS arrived before the request.
+                         * @enum {string}
+                         */
+                        mark_as_read?: "scheduled" | "not_authorized" | "unsupported" | "already_received";
                     } | components["schemas"]["WaitTimeoutResponse"];
                 };
             };
