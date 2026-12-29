@@ -148,7 +148,7 @@ const start = await client.emails.oauthStart("gmail", { returnUrl: "https://app.
 // ... the browser returns to returnUrl with ?result_token=...&client_state=...
 const result = await client.emails.oauthResult("gmail", resultToken); // single use
 
-// Cloudflare addresses
+// Addresses on the domains your team connected in the console
 const { domains } = await client.emails.cloudflareDomains();
 await client.emails.createCloudflareAccount(`inbox@${domains[0]}`);
 
@@ -183,6 +183,17 @@ switch (result.status) {
 
 // Solve hCaptcha in a real browser
 await client.captchas.resolve({ type: "hcaptcha", website_url: "...", website_key: "...", mode: "browser" });
+
+// Cloudflare challenge on an API endpoint: website_url answered with the challenge, page_url is the page that shows it.
+// Use the cookies with the same proxy and with the user agent of the solution.
+const challenge = await client.captchas.resolve({
+	type: "cloudflare_challenge",
+	website_url: "https://api.example.com/orders",
+	page_url: "https://example.com/login",
+	html: "<!DOCTYPE html>...",
+	proxy: "http://user:pass@proxy.example:8080",
+});
+if (challenge.status === "solved") console.log(challenge.solution.cookies, challenge.solution.user_agent);
 
 // Supported types, their fields, solution fields and the price range of 1000 solutions
 const { types } = await client.captchas.types();

@@ -407,7 +407,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List domains available for Cloudflare addresses */
+        /**
+         * List the domains your team can create addresses on
+         * @description Your team connects its domains in the console. The list is empty until a domain is connected.
+         */
         get: operations["emails.cloudflareDomains"];
         put?: never;
         post?: never;
@@ -428,7 +431,7 @@ export interface paths {
         put?: never;
         /**
          * Add a Cloudflare address
-         * @description Registers an address on one of the domains from /emails/cloudflare/domains for the project. No authorization is needed.
+         * @description Registers an address on one of the domains from /emails/cloudflare/domains for the project. No authorization is needed. An address that another team used before stays reserved for that team.
          */
         post: operations["emails.createCloudflareAccount"];
         delete?: never;
@@ -1105,6 +1108,8 @@ export interface components {
             website_url: string;
             /** @description Proxy to solve through: scheme://[user:pass@]host:port (http, https, socks4 or socks5). Without a proxy the captcha is solved from the solver's own network. */
             proxy: string;
+            /** @description URL of the page where the challenge or its Turnstile widget appears, when website_url is another address (for example an API endpoint that answered with the challenge). A solver may open this page in a real browser through your proxy. With page_url, user_agent is only a hint: use the user_agent of the solution. */
+            page_url?: string;
             /** @description User agent of the browser that will submit the solution. */
             user_agent?: string;
             /** @description HTML of the challenge page, when the solver needs it. */

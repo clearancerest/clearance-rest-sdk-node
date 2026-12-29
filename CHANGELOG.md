@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `captchas.resolve` with `type: "cloudflare_challenge"` accepts `page_url`: the page where the challenge or its Turnstile widget appears, when `website_url` is another address such as an API endpoint. With `page_url`, `user_agent` is only a hint: send later requests with `solution.user_agent`.
+
 ## [0.0.3] - 2026-12-07
 
 ### Added
