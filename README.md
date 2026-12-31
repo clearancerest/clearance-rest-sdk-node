@@ -122,6 +122,8 @@ const { mobile_claim_ticket } = await client.numbers.deviceClaimTicket({ label: 
 
 ## Emails
 
+An account's `aliases` lists the other addresses of its mailbox. Waiting on the account's `email` matches everything the mailbox receives; waiting on an alias matches only mail sent to that alias. Account methods accept either address.
+
 ```ts
 // Wait for an email; `mark_as_read` in the response tells whether marking was scheduled.
 const email = await client.emails.wait({

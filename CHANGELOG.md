@@ -2,6 +2,16 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [Semantic Versioning](https://semver.org/).
 
+## [0.0.5] - 2026-12-31
+
+### Added
+
+- `EmailAccount.aliases`: the other addresses of a Gmail or Outlook mailbox. It is always an array and does not repeat `email`.
+
+### Changed
+
+- API behaviour, available to every SDK version: `emails.getAccount`, `updateAccountMetadata`, `disconnectAccount` and the `email` filter of `listAccounts` also accept an alias. `emails.wait` with an account's `email` matches everything its mailbox receives, including mail sent to aliases; with an alias it matches only mail sent to that alias.
+
 ## [0.0.4] - 2026-12-30
 
 ### Added

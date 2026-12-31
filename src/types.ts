@@ -133,7 +133,7 @@ export type OAuthProvider = "gmail" | "outlook";
 
 /** `emails.wait` sorgusu. */
 export interface EmailWaitQuery {
-	/** Yalnızca bu alıcı adrese gelenler. */
+	/** Yalnızca bu alıcı adrese gelenler. Hesabın `email`'i kutunun bütün e-postalarını, alias yalnızca kendisine geleni eşleştirir. */
 	emailAccount?: string;
 	/** Yalnızca bu göndericiden gelenler. */
 	emailSender?: string;
@@ -159,7 +159,7 @@ export interface Attachment {
 export interface EmailAccountsQuery {
 	status?: Csv<EmailAccountStatus>;
 	emailProvider?: Csv<EmailProvider>;
-	/** Tam eşleşme (büyük / küçük harfe duyarsız). */
+	/** Tam eşleşme (büyük / küçük harfe duyarsız): hesabın adresi, o adresle hesap yoksa alias. */
 	email?: string;
 	metadata?: Record<string, string | number | boolean>;
 	metadataAbsent?: Csv;

@@ -874,7 +874,10 @@ export interface components {
         /** @description A Gmail, Outlook or Cloudflare address connected to the project. */
         EmailAccount: {
             id: string;
+            /** @description Address the account is registered with; it does not change when the mailbox gets another primary address. */
             email: string;
+            /** @description Other addresses of the mailbox, as listed by Gmail or Outlook (`email` is not repeated here). Empty when there are none or they are not known yet; refreshed every 6 hours. Always empty for Cloudflare addresses. */
+            aliases: string[];
             /**
              * @description Provider of an email account.
              * @enum {string}
@@ -2974,7 +2977,7 @@ export interface operations {
     "emails.wait": {
         parameters: {
             query?: {
-                /** @description Only emails sent to this address. */
+                /** @description Only emails sent to this address. The `email` of an account matches everything its mailbox receives, including mail sent to its aliases; an alias matches only mail sent to that alias. */
                 email_account?: string;
                 /** @description Only emails from this address. */
                 email_sender?: string;
@@ -3201,7 +3204,7 @@ export interface operations {
                 status?: ("CONNECTED" | "RENEWING" | "REAUTH_REQUIRED")[];
                 /** @description Comma-separated providers; an account matches when it has any of them (default: all). */
                 email_provider?: ("gmail" | "outlook" | "cloudflare")[];
-                /** @description Exact match (case-insensitive). */
+                /** @description Exact match (case-insensitive) on the account's address, or on an alias when no account has that address. */
                 email?: string;
                 /** @description Page size (1-200). */
                 limit?: number;
@@ -3265,7 +3268,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Email address (URL-encoded). */
+                /** @description Email address of the account or one of its aliases (URL-encoded). */
                 email: string;
             };
             cookie?: never;
@@ -3322,7 +3325,7 @@ export interface operations {
                 "If-Match"?: string;
             };
             path: {
-                /** @description Email address (URL-encoded). */
+                /** @description Email address of the account or one of its aliases (URL-encoded). */
                 email: string;
             };
             cookie?: never;
@@ -3407,7 +3410,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Email address (URL-encoded). */
+                /** @description Email address of the account or one of its aliases (URL-encoded). */
                 email: string;
             };
             cookie?: never;
